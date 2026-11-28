@@ -1,9 +1,17 @@
 import type { Transaction, Income, Budget } from "@/lib/types";
 import { getCategoryGroup, hasCategoryGroup, isSubCategoryOf } from "@/lib/categoryGroups";
 
+/** Personal spending only: work expenses (owed or refunded) never count. */
+export const isPersonal = (tx: Transaction) => tx.reimbursement == null;
+
+/** Income linked to a category counts against that category's group. */
+const incomeGroup = (inc: Income) => (inc.category ? getCategoryGroup(inc.category) : null);
+
 export interface ChartItem {
   name: string;
   value: number;
+  /** Linked income this month (e.g. card sales); 0 when none. */
+  sold: number;
   subs: Record<string, number>;
   budgetLimit: number | null;
   budgetPercent: number | null;
@@ -12,6 +20,8 @@ export interface ChartItem {
 
 export interface MonthData {
   totalSpent: number;
+  /** Work expenses paid this month - excluded from totalSpent. */
+  workSpent: number;
   totalIncome: number;
   netSavings: number;
   /** Share of income saved, or null when no income was logged. */
@@ -58,10 +68,12 @@ export function computeMonthData(
   const start = new Date(year, month, 1);
   const end = new Date(year, month + 1, 0, 23, 59, 59);
 
-  const monthTx = transactions.filter(tx => {
+  const inMonth = transactions.filter(tx => {
     const d = new Date(tx.date);
     return d >= start && d <= end;
   });
+  const monthTx = inMonth.filter(isPersonal);
+  const workSpent = inMonth.filter(tx => !isPersonal(tx)).reduce((s, tx) => s + tx.amount, 0);
 
   const monthInc = income.filter(inc => {
     const d = new Date(inc.date);
@@ -76,6 +88,15 @@ export function computeMonthData(
     if (!grouped[groupName]) grouped[groupName] = { total: 0, subs: {} };
     grouped[groupName].total += tx.amount;
     grouped[groupName].subs[tx.category] = (grouped[groupName].subs[tx.category] || 0) + tx.amount;
+  });
+
+  const soldByGroup: Record<string, number> = {};
+  monthInc.forEach(inc => {
+    const group = incomeGroup(inc);
+    if (!group) return;
+    soldByGroup[group] = (soldByGroup[group] || 0) + inc.amount;
+    // A sale with no purchase this month still gets a row.
+    if (!grouped[group]) grouped[group] = { total: 0, subs: {} };
   });
 
   const totalIncome = monthInc.reduce((s, i) => s + i.amount, 0);
@@ -102,9 +123,9 @@ export function computeMonthData(
         else if (budgetPercent >= 80) budgetStatus = 'warning';
         else budgetStatus = 'healthy';
       }
-      return { name: key, value, subs: grouped[key].subs, budgetLimit, budgetPercent, budgetStatus };
+      return { name: key, value, sold: soldByGroup[key] ?? 0, subs: grouped[key].subs, budgetLimit, budgetPercent, budgetStatus };
     })
-    .sort((a, b) => b.value - a.value);
+    .sort((a, b) => b.value - a.value || b.sold - a.sold);
 
   // Pace data
   const daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -132,6 +153,7 @@ export function computeMonthData(
 
   return {
     totalSpent,
+    workSpent,
     totalIncome,
     netSavings,
     savingsRate,
@@ -156,7 +178,7 @@ export function computeHistoricalData(transactions: Transaction[], income: Incom
     const end = new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59);
 
     const monthSpent = transactions
-      .filter(tx => { const t = new Date(tx.date); return t >= start && t <= end; })
+      .filter(tx => { const t = new Date(tx.date); return isPersonal(tx) && t >= start && t <= end; })
       .reduce((s, t) => s + t.amount, 0);
     const monthIncome = income
       .filter(inc => { const t = new Date(inc.date); return t >= start && t <= end; })
@@ -169,4 +191,29 @@ export function computeHistoricalData(transactions: Transaction[], income: Incom
     });
   }
   return data;
+}
+
+export interface ResaleSummary {
+  category: string;
+  spent: number;
+  sold: number;
+  /** spent - sold: what the habit has actually cost (negative = in profit). */
+  net: number;
+}
+
+/** All-time spend vs linked income for every category that has linked income. */
+export function computeResale(transactions: Transaction[], income: Income[]): ResaleSummary[] {
+  const sold: Record<string, number> = {};
+  income.forEach(inc => {
+    const group = incomeGroup(inc);
+    if (group) sold[group] = (sold[group] || 0) + inc.amount;
+  });
+  return Object.keys(sold)
+    .map(category => {
+      const spent = transactions
+        .filter(tx => isPersonal(tx) && getCategoryGroup(tx.category) === category)
+        .reduce((s, tx) => s + tx.amount, 0);
+      return { category, spent, sold: sold[category], net: spent - sold[category] };
+    })
+    .sort((a, b) => b.spent - a.spent);
 }

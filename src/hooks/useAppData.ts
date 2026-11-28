@@ -5,7 +5,7 @@ import { createClient } from "../lib/supabase";
 import { DEFAULT_CATEGORIES } from "../lib/constants";
 import { formatAUD } from "../lib/format";
 import { useToast, ACTION_TOAST_MS } from "./useToast";
-import type { Transaction, Category, Budget, Income } from "@/lib/types";
+import type { Transaction, Category, Budget, Income, Reimbursement } from "@/lib/types";
 
 const supabase = createClient();
 
@@ -13,24 +13,60 @@ type Dated = { id: string; date: string; created_at: string };
 const byDateDesc = (a: Dated, b: Dated) =>
   b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
 
+const PAGE_SIZE = 1000;
+
+/**
+ * Reads every row of a dated table. Supabase caps a single request at 1,000
+ * rows by default, so this pages until it gets a short page.
+ */
+async function fetchAllDated<T>(table: "transactions" | "income", userId: string) {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .eq('user_id', userId)
+      .order('date', { ascending: false })
+      .order('id', { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) return { data: null, error };
+    rows.push(...(data as T[]));
+    if (data.length < PAGE_SIZE) return { data: rows, error: null };
+  }
+}
+
 export interface TransactionInput {
   amount: number;
   category: string;
   notes: string;
   date: string;
+  reimbursement: Reimbursement | null;
 }
 
 export interface IncomeInput {
+  /** The part that counts as income (the deposit minus any work refund). */
   amount: number;
   source: string;
   date: string;
+  refund_amount: number;
+  category: string | null;
 }
 
 interface PendingDelete {
   table: "transactions" | "income";
   id: string;
   restore: () => void;
+  /** Runs against the database just before the row is deleted. */
+  beforeCommit?: () => PromiseLike<{ error: unknown }>;
   timer: ReturnType<typeof setTimeout>;
+}
+
+interface LinkedChange {
+  /** Applies the side effects of the delete to local state. */
+  apply: () => void;
+  /** Reverts them on undo or failure. */
+  revert: () => void;
+  beforeCommit: PendingDelete["beforeCommit"];
 }
 
 /**
@@ -52,8 +88,8 @@ export function useAppData(userId: string) {
     const [catRes, budRes, incRes, txRes] = await Promise.all([
       supabase.from('user_categories').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
       supabase.from('budgets').select('*').eq('user_id', userId),
-      supabase.from('income').select('*').eq('user_id', userId).order('date', { ascending: false }),
-      supabase.from('transactions').select('*').eq('user_id', userId).order('date', { ascending: false }),
+      fetchAllDated<Income>('income', userId),
+      fetchAllDated<Transaction>('transactions', userId),
     ]);
 
     if (catRes.error || budRes.error || incRes.error || txRes.error) {
@@ -90,12 +126,15 @@ export function useAppData(userId: string) {
   }, [userId, showToast]);
 
   const commitDelete = useCallback(async (p: PendingDelete) => {
-    const { error } = await supabase.from(p.table).delete().eq('id', p.id);
+    const before = p.beforeCommit ? await p.beforeCommit() : { error: null };
+    const { error } = before.error ? before : await supabase.from(p.table).delete().eq('id', p.id);
     if (error) {
       p.restore();
       showToast("Couldn't delete - it's been restored.", "error");
+      // The pre-delete step may have landed; reload so local state matches.
+      if (p.beforeCommit && !before.error) void fetchData();
     }
-  }, [showToast]);
+  }, [showToast, fetchData]);
 
   const flushPendingDelete = useCallback(() => {
     const p = pendingDelete.current;
@@ -128,15 +167,20 @@ export function useAppData(userId: string) {
     row: T,
     setRows: Dispatch<SetStateAction<T[]>>,
     label: string,
+    linked?: LinkedChange,
   ) {
     flushPendingDelete();
     setRows((rows) => rows.filter((r) => r.id !== row.id));
-    const restore = () =>
+    linked?.apply();
+    const restore = () => {
       setRows((rows) => (rows.some((r) => r.id === row.id) ? rows : [...rows, row].sort(byDateDesc)));
+      linked?.revert();
+    };
     const pending: PendingDelete = {
       table,
       id: row.id,
       restore,
+      beforeCommit: linked?.beforeCommit,
       timer: setTimeout(() => {
         if (pendingDelete.current !== pending) return;
         pendingDelete.current = null;
@@ -157,9 +201,11 @@ export function useAppData(userId: string) {
 
   /** Inserts, or updates when `id` is given. Returns false (after showing an error) on failure. */
   const saveTransaction = async (input: TransactionInput, id?: string): Promise<boolean> => {
+    // Only a refunded expense keeps its link to the income it arrived with.
+    const row = input.reimbursement === "received" ? input : { ...input, reimbursed_by: null };
     const { data, error } = id
-      ? await supabase.from('transactions').update(input).eq('id', id).select().single()
-      : await supabase.from('transactions').insert({ ...input, user_id: userId }).select().single();
+      ? await supabase.from('transactions').update(row).eq('id', id).select().single()
+      : await supabase.from('transactions').insert({ ...row, user_id: userId }).select().single();
     if (error || !data) {
       showToast(error?.message ?? "Couldn't save.", "error");
       return false;
@@ -169,7 +215,11 @@ export function useAppData(userId: string) {
     return true;
   };
 
-  const saveIncome = async (input: IncomeInput): Promise<boolean> => {
+  /**
+   * Saves an income entry. `refundTxIds` are the work expenses refunded in
+   * this deposit; they're marked received and linked to the new entry.
+   */
+  const saveIncome = async (input: IncomeInput, refundTxIds: string[] = []): Promise<boolean> => {
     const { data, error } = await supabase
       .from('income')
       .insert({ ...input, user_id: userId })
@@ -179,15 +229,48 @@ export function useAppData(userId: string) {
       showToast(error?.message ?? "Couldn't save.", "error");
       return false;
     }
-    setIncome((rows) => [...rows, data as Income].sort(byDateDesc));
+    const saved = data as Income;
+    setIncome((rows) => [...rows, saved].sort(byDateDesc));
+
+    if (refundTxIds.length > 0) {
+      const { data: updated, error: linkError } = await supabase
+        .from('transactions')
+        .update({ reimbursement: 'received', reimbursed_by: saved.id })
+        .in('id', refundTxIds)
+        .select();
+      if (linkError || !updated) {
+        showToast("Income saved, but the work expenses are still marked owed.", "error");
+      } else {
+        const byId = new Map((updated as Transaction[]).map((t) => [t.id, t]));
+        setTransactions((rows) => rows.map((t) => byId.get(t.id) ?? t));
+      }
+    }
     return true;
   };
 
   const deleteTransaction = (tx: Transaction) =>
     deleteWithUndo("transactions", tx, setTransactions, `${tx.category} ${formatAUD(tx.amount)}`);
 
-  const deleteIncome = (inc: Income) =>
-    deleteWithUndo("income", inc, setIncome, `${inc.source} ${formatAUD(inc.amount)}`);
+  /** Deleting income that carried a work refund puts those expenses back to owed. */
+  const deleteIncome = (inc: Income) => {
+    const linkedIds = new Set(transactions.filter((t) => t.reimbursed_by === inc.id).map((t) => t.id));
+    const setLinked = (reimbursement: Reimbursement, reimbursed_by: string | null) =>
+      setTransactions((rows) => rows.map((t) => (linkedIds.has(t.id) ? { ...t, reimbursement, reimbursed_by } : t)));
+    deleteWithUndo(
+      "income",
+      inc,
+      setIncome,
+      `${inc.source} ${formatAUD(inc.amount + inc.refund_amount)}`,
+      linkedIds.size === 0 ? undefined : {
+        apply: () => setLinked("owed", null),
+        revert: () => setLinked("received", inc.id),
+        beforeCommit: () => supabase
+          .from('transactions')
+          .update({ reimbursement: 'owed', reimbursed_by: null })
+          .eq('reimbursed_by', inc.id),
+      },
+    );
+  };
 
   const addCategory = async (name: string): Promise<boolean> => {
     const { data, error } = await supabase

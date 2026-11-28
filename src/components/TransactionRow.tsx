@@ -9,6 +9,7 @@ export default function TransactionRow({
   subtitle,
   amount,
   tone = "default",
+  badge,
   onPress,
   onDelete,
   deleteLabel,
@@ -18,6 +19,8 @@ export default function TransactionRow({
   /** Pre-formatted amount, e.g. formatAUD(tx.amount). */
   amount: string;
   tone?: "default" | "positive";
+  /** Short status label shown under the title, e.g. "Work - owed". */
+  badge?: string;
   onPress?: () => void;
   onDelete: () => void;
   deleteLabel: string;
@@ -27,6 +30,9 @@ export default function TransactionRow({
       <div className="flex min-w-0 flex-col">
         <span className="truncate font-semibold text-fg-base">{title}</span>
         {subtitle && <span className="truncate text-xs text-fg-secondary">{subtitle}</span>}
+        {badge && (
+          <span className="mt-1 self-start rounded-md bg-surface-inset px-1.5 py-0.5 text-xs font-medium text-fg-secondary">{badge}</span>
+        )}
       </div>
       <div className="flex shrink-0 items-center gap-1.5">
         <span className={`font-bold tabular-nums ${tone === "positive" ? "text-positive-fg" : "text-fg-base"}`}>{amount}</span>

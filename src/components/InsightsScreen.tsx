@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { BriefcaseBusiness, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -19,7 +19,7 @@ import ScreenHeader from "./ScreenHeader";
 import Sheet from "./Sheet";
 import IconButton from "./IconButton";
 import EmptyState from "./EmptyState";
-import { computeMonthData, computeHistoricalData, type ChartItem } from "../lib/insights";
+import { computeMonthData, computeHistoricalData, computeResale, isPersonal, type ChartItem } from "../lib/insights";
 import { INSIGHT_COLORS } from "../lib/constants";
 import { formatAUD, formatAUDCompact } from "@/lib/format";
 import { getCategoryGroup, getCategorySubLabel } from "@/lib/categoryGroups";
@@ -50,7 +50,7 @@ function AmountLink({ value, hidden = false }: { value: number; hidden?: boolean
 }
 
 function CategoryRowBody({ item, expanded, trailing }: { item: ChartItem; expanded?: boolean; trailing: React.ReactNode }) {
-  const barWidth = item.budgetPercent !== null ? `${Math.min(item.budgetPercent, 100)}%` : '100%';
+  const barWidth = item.value === 0 ? '0%' : item.budgetPercent !== null ? `${Math.min(item.budgetPercent, 100)}%` : '100%';
   return (
     <>
       <span className="flex w-full items-center justify-between gap-2">
@@ -71,6 +71,9 @@ function CategoryRowBody({ item, expanded, trailing }: { item: ChartItem; expand
       </span>
       <span className="mt-1 text-xs text-fg-muted">
         {item.budgetLimit !== null ? `${formatAUD(item.budgetLimit)} budget` : 'No budget set'}
+        {item.sold > 0 && (
+          <> {"\u00b7"} sold {formatAUD(item.sold)} {"\u00b7"} <span className="font-medium text-fg-secondary">net {formatAUD(item.value - item.sold)}</span></>
+        )}
       </span>
     </>
   );
@@ -90,6 +93,7 @@ export default function InsightsScreen({
   // Kept after closing so the sheet's content survives its exit animation.
   const [drillCategory, setDrillCategory] = useState<string | null>(null);
   const [drillOpen, setDrillOpen] = useState(false);
+  const [owedOpen, setOwedOpen] = useState(false);
 
   const currentMonthData = useMemo(
     () => computeMonthData(selectedDate, transactions, income, budgets),
@@ -101,6 +105,14 @@ export default function InsightsScreen({
     [transactions, income]
   );
 
+  const resale = useMemo(() => computeResale(transactions, income), [transactions, income]);
+
+  const owed = useMemo(
+    () => transactions.filter(tx => tx.reimbursement === 'owed').sort((a, b) => b.date.localeCompare(a.date)),
+    [transactions]
+  );
+  const owedTotal = owed.reduce((s, tx) => s + tx.amount, 0);
+
   const drillTransactions = useMemo(() => {
     if (!drillCategory) return [];
     const start = new Date(selectedDate.getFullYear(), selectedDate.getMonth(), 1);
@@ -109,7 +121,7 @@ export default function InsightsScreen({
       .filter(tx => {
         const d = new Date(tx.date);
         const matchesMonth = d >= start && d <= end;
-        return matchesMonth && (tx.category === drillCategory || getCategoryGroup(tx.category) === drillCategory);
+        return matchesMonth && isPersonal(tx) && (tx.category === drillCategory || getCategoryGroup(tx.category) === drillCategory);
       })
       .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }, [drillCategory, selectedDate, transactions]);
@@ -127,7 +139,7 @@ export default function InsightsScreen({
     setDrillOpen(true);
   };
 
-  const { paceData, chartData, totalSpent, totalIncome, netSavings, savingsRate } = currentMonthData;
+  const { paceData, chartData, totalSpent, workSpent, totalIncome, netSavings, savingsRate } = currentMonthData;
   const lastActual = paceData.actual.length > 0 ? paceData.actual[paceData.actual.length - 1] : null;
   const yDomainMax = (Math.max(paceData.budgetTotal, paceData.incomeTotal, lastActual?.cumulative ?? 0) * 1.1) || 100;
   const perDay = (total: number) => formatAUD(Math.round(total / paceData.daysInMonth));
@@ -163,6 +175,9 @@ export default function InsightsScreen({
             <span className="mt-1 text-xs text-fg-secondary">
               {totalIncome > 0 ? `of ${formatAUD(totalIncome)} income` : "No income logged"}
             </span>
+            {workSpent > 0 && (
+              <span className="text-xs text-fg-muted">+ {formatAUD(workSpent)} work, not counted</span>
+            )}
           </div>
           <div className="flex flex-col rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
             <span className="mb-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">Saved</span>
@@ -174,6 +189,26 @@ export default function InsightsScreen({
             </span>
           </div>
         </div>
+
+        {owed.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setOwedOpen(true)}
+            className="flex w-full items-center gap-3 rounded-2xl border border-line-subtle bg-surface-card p-4 text-left shadow-sm transition-colors active:bg-pressed"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-inset text-fg-secondary">
+              <BriefcaseBusiness size={20} aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-fg-base">Owed to you by work</span>
+              <span className="block text-xs text-fg-secondary">
+                {owed.length} {owed.length === 1 ? 'item' : 'items'} {"\u00b7"} clears when you log the salary it comes with
+              </span>
+            </span>
+            <span className="shrink-0 text-base font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>
+            <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
+          </button>
+        )}
 
         <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
           <div className="mb-3 flex items-center justify-between">
@@ -342,6 +377,28 @@ export default function InsightsScreen({
           )}
         </section>
 
+        {resale.length > 0 && (
+          <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
+            <h2 className="text-sm font-semibold text-fg-base">Buy &amp; sell</h2>
+            <p className="mb-3 text-xs text-fg-muted">All time, from income linked to a category</p>
+            <ul className="divide-y divide-line-subtle">
+              {resale.map(r => (
+                <li key={r.category} className="py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="truncate text-sm font-medium text-fg-mid">{r.category}</span>
+                    <span className={`shrink-0 text-sm font-semibold tabular-nums ${r.net <= 0 ? 'text-positive-fg' : 'text-fg-base'}`}>
+                      {r.net <= 0 ? `+${formatAUD(-r.net)} profit` : `${formatAUD(r.net)} net cost`}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-fg-secondary tabular-nums">
+                    Bought {formatAUD(r.spent)} {"\u00b7"} sold {formatAUD(r.sold)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
           <h2 className="mb-4 text-sm font-semibold text-fg-base">6-month trend</h2>
           <div className="h-56 w-full">
@@ -405,6 +462,29 @@ export default function InsightsScreen({
           }) : (
             <EmptyState title={`No ${drillCategory} transactions this month`} />
           )}
+        </div>
+      </Sheet>
+
+      <Sheet
+        open={owedOpen}
+        onClose={() => setOwedOpen(false)}
+        title="Owed to you by work"
+        description="Not counted in your spending. Tick these off when you log the salary the refund comes with."
+        trailing={<span className="pt-0.5 text-base font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>}
+      >
+        <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-line-subtle px-4 py-3">
+          {owed.map(tx => (
+            <div key={tx.id} className="flex items-center gap-3 rounded-xl border border-line-subtle bg-surface-card p-3">
+              <span className="w-12 shrink-0 text-xs text-fg-muted">
+                {new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-medium text-fg-mid">{tx.category}</p>
+                {tx.notes && <p className="truncate text-xs text-fg-secondary">{tx.notes}</p>}
+              </div>
+              <span className="shrink-0 text-sm font-semibold text-fg-base tabular-nums">{formatAUD(tx.amount)}</span>
+            </div>
+          ))}
         </div>
       </Sheet>
     </main>

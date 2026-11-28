@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Delete, PenLine, Loader2, LayoutGrid } from "lucide-react";
+import { Delete, PenLine, Loader2, LayoutGrid, BriefcaseBusiness } from "lucide-react";
 import ScreenHeader from "./ScreenHeader";
 import CategoryPicker from "./CategoryPicker";
 import DateChip from "./DateChip";
@@ -14,6 +14,7 @@ import type { TransactionInput } from "../hooks/useAppData";
 import { getCategorySubLabel } from "@/lib/categoryGroups";
 import { toLocalDateStr } from "@/lib/dates";
 import { formatAUD } from "@/lib/format";
+import { isPersonal } from "@/lib/insights";
 import type { Category, Transaction } from "@/lib/types";
 
 const KEY = "flex h-16 items-center justify-center rounded-xl bg-surface-card text-3xl font-normal text-fg-base shadow-sm transition-colors active:bg-pressed";
@@ -40,6 +41,8 @@ export default function EntryScreen({
   const [category, setCategory] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateStr(new Date()));
   const [note, setNote] = useState("");
+  // Paid for work, to be refunded: kept out of personal spending.
+  const [isWork, setIsWork] = useState(false);
   const [saving, setSaving] = useState(false);
   const showToast = useToast();
   const [isMonthOpen, setIsMonthOpen] = useState(false);
@@ -62,13 +65,14 @@ export default function EntryScreen({
     const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
     return transactions.filter(tx => new Date(tx.date) >= firstDay);
   }, [transactions]);
-  const monthTotal = allMonthTx.reduce((sum, tx) => sum + tx.amount, 0);
+  const monthTotal = allMonthTx.filter(isPersonal).reduce((sum, tx) => sum + tx.amount, 0);
 
   const resetForm = () => {
     setEditingTransaction(null);
     setAmount("0");
     setCategory("");
     setNote("");
+    setIsWork(false);
     setSelectedDate(toLocalDateStr(new Date()));
   };
 
@@ -77,6 +81,7 @@ export default function EntryScreen({
     setAmount(tx.amount.toString());
     setCategory(tx.category);
     setNote(tx.notes ?? "");
+    setIsWork(tx.reimbursement !== null);
     setSelectedDate(toLocalDateStr(new Date(tx.date)));
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
@@ -103,13 +108,15 @@ export default function EntryScreen({
       return;
     }
     setSaving(true);
+    // Editing a refunded expense keeps it refunded; anything newly marked is owed.
+    const reimbursement = !isWork ? null : editingTransaction?.reimbursement === "received" ? "received" : "owed";
     const ok = await saveTransaction(
-      { amount: numAmount, category, notes: note, date: new Date(selectedDate + "T12:00:00").toISOString() },
+      { amount: numAmount, category, notes: note, date: new Date(selectedDate + "T12:00:00").toISOString(), reimbursement },
       editingTransaction?.id,
     );
     setSaving(false);
     if (!ok) return;
-    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(numAmount)} \u00b7 ${category}`);
+    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(numAmount)} \u00b7 ${category}${isWork ? " \u00b7 Work" : ""}`);
     resetForm();
   };
 
@@ -124,6 +131,7 @@ export default function EntryScreen({
       title={tx.category}
       subtitle={`${shortDate(tx.date)}${tx.notes ? ` \u2022 ${tx.notes}` : ""}`}
       amount={formatAUD(tx.amount)}
+      badge={tx.reimbursement === "owed" ? "Work \u00b7 owed" : tx.reimbursement === "received" ? "Work \u00b7 refunded" : undefined}
       onPress={onPress}
       onDelete={() => handleDelete(tx)}
       deleteLabel={`Delete ${tx.category} ${formatAUD(tx.amount)}`}
@@ -136,12 +144,24 @@ export default function EntryScreen({
 
       <div className="mx-4 mt-2 flex flex-col items-center justify-center rounded-2xl bg-surface-card px-6 py-6 shadow-sm">
         <p className="mb-4 text-6xl font-light tracking-tighter text-fg-base tabular-nums">${amount}</p>
-        <div className="mb-4 flex w-full justify-center gap-3">
+        <div className="mb-4 flex w-full justify-center gap-2">
           <DateChip value={selectedDate} onChange={setSelectedDate} />
-          <label className="flex min-w-0 max-w-44 flex-1 items-center gap-1.5 rounded-full bg-surface-inset px-4 py-2 text-sm font-medium text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring">
+          <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-surface-inset px-4 py-2 text-sm font-medium text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring">
             <PenLine size={16} className="shrink-0" />
-            <input type="text" aria-label="Note" placeholder="Add note" value={note} onChange={(e) => setNote(e.target.value)} className="w-full min-w-0 bg-transparent text-fg-base outline-none placeholder:text-fg-muted" />
+            <input type="text" aria-label="Note" placeholder="Add note" value={note} onChange={(e) => setNote(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted" />
           </label>
+          <button
+            type="button"
+            aria-pressed={isWork}
+            aria-label="Work expense, to be refunded"
+            onClick={() => setIsWork((v) => !v)}
+            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
+              isWork ? "bg-action text-fg-on-action" : "bg-surface-inset text-fg-secondary active:bg-pressed"
+            }`}
+          >
+            <BriefcaseBusiness size={16} aria-hidden="true" />
+            <span>Work</span>
+          </button>
         </div>
         <p className="h-6 text-sm font-medium text-fg-muted">
           {category

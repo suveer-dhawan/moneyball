@@ -34,7 +34,13 @@ export default function MoneyballApp({ user, themePreference, setThemePreference
         />
       )}
       {activeTab === "income" && (
-        <IncomeScreen income={data.income} saveIncome={data.saveIncome} deleteIncome={data.deleteIncome} />
+        <IncomeScreen
+          income={data.income}
+          transactions={data.transactions}
+          categories={data.categories}
+          saveIncome={data.saveIncome}
+          deleteIncome={data.deleteIncome}
+        />
       )}
       {activeTab === "insights" && (
         <InsightsScreen budgets={data.budgets} income={data.income} transactions={data.transactions} />
