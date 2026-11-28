@@ -117,10 +117,11 @@ export default function Sheet({
           closing ? "animate-sheet-out" : "animate-sheet-in"
         } ${className}`}
       >
-        <div className="flex shrink-0 items-start gap-3 px-5 pb-3 pt-5">
+        <div aria-hidden="true" className="mx-auto mt-2 h-1.5 w-9 shrink-0 rounded-full bg-line-default" />
+        <div className="flex shrink-0 items-start gap-3 px-5 pb-3 pt-3">
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="truncate text-lg font-bold text-fg-base">{title}</h2>
-            {description && <p id={descId} className="mt-0.5 text-sm text-fg-secondary">{description}</p>}
+            <h2 id={titleId} className="truncate text-[20px] font-semibold text-fg-base">{title}</h2>
+            {description && <p id={descId} className="mt-0.5 text-[15px] text-fg-secondary">{description}</p>}
           </div>
           {trailing}
           {showClose && (

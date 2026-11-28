@@ -28,18 +28,18 @@ export default function ConfirmDialog({
 
   return (
     <Sheet open={open} onClose={onCancel} title={shown.title} description={shown.message} showClose={false}>
-      <div className="flex gap-3 px-5 pb-6 pt-3">
+      <div className="flex gap-2 px-4 pb-6 pt-3">
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 rounded-2xl border border-line-default bg-surface-inset py-3.5 font-bold text-fg-secondary transition-colors active:bg-pressed"
+          className="min-h-[52px] flex-1 rounded-xl bg-surface-card text-[17px] font-semibold text-fg-base transition-colors active:bg-pressed"
         >
           {cancelLabel}
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className={`flex-1 rounded-2xl py-3.5 font-bold active:opacity-80 ${
+          className={`min-h-[52px] flex-1 rounded-xl text-[17px] font-semibold active:opacity-80 ${
             destructive ? "bg-destructive-bg text-destructive-fg" : "bg-action text-fg-on-action"
           }`}
         >

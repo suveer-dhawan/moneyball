@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Docs contain example class names (e.g. "-mt-[env(...)]") that aren't valid CSS. */
+@source not "../../docs";
+
 /* Source CSS variables per theme.
    Two-level design: source vars (--name) are defined per theme here.
    Tailwind utilities are registered below via @theme inline.
@@ -11,121 +14,121 @@
 
 :root {
   /* Light theme -- default and explicit data-theme="light" fallback */
-  --surface:              #f9fafb;
+  --surface:              #f2f2f4;
   --surface-card:         #ffffff;
-  --surface-inset:        #f3f4f6;
-  --pressed:              #e5e7eb;
+  --surface-inset:        #ebebef;
+  --pressed:              #e1e1e6;
 
-  --fg-base:              #111827;
-  --fg-mid:               #374151;
-  --fg-secondary:         #4b5563;
-  --fg-muted:             #636b77;
+  --fg-base:              #17171a;
+  --fg-mid:               #3a3a40;
+  --fg-secondary:         #5b5b63;
+  --fg-muted:             #67676f;
   --fg-on-action:         #ffffff;
-  --nav-bar:              rgba(255, 255, 255, 0.9);
-  --nav-active:           #000000;
-  --nav-inactive:         #636b77;
+  --nav-bar:              rgba(249, 249, 251, 0.86);
+  --nav-active:           #17171a;
+  --nav-inactive:         #67676f;
 
-  --line-default:         #e5e7eb;
-  --line-subtle:          #f3f4f6;
-  --line-nav:             #e5e7eb;
+  --line-default:         #dcdce1;
+  --line-subtle:          #e6e6ea;
+  --line-nav:             #dcdce1;
 
-  --action:               #000000;
-  --focus-ring:           #000000;
+  --action:               #17171a;
+  --focus-ring:           #17171a;
 
-  --destructive-bg:       #fef2f2;
-  --destructive-fg:       #dc2626;
+  --destructive-bg:       #fbeaea;
+  --destructive-fg:       #c42b2f;
 
-  --positive:             #10b981;
-  --positive-fg:          #047857;
-  --on-positive:          #022c22;
-  --negative:             #f87171;
-  --negative-fg:          #dc2626;
-  --negative-tint:        rgba(239, 68, 68, 0.15);
-  --warning:              #b45309;
-  --warning-tint:         rgba(245, 158, 11, 0.15);
+  --positive:             #13874f;
+  --positive-fg:          #0b7a47;
+  --on-positive:          #ffffff;
+  --negative:             #e5484d;
+  --negative-fg:          #c42b2f;
+  --negative-tint:        rgba(229, 72, 77, 0.13);
+  --warning:              #9a4d00;
+  --warning-tint:         rgba(242, 169, 59, 0.2);
 
-  --brand:                #34d399;
-  --delete-icon:          #7d8590;
+  --brand:                #13874f;
+  --delete-icon:          #7a7a82;
 }
 
 /* System dark mode -- applies before JS hydrates (when no data-theme is set).
    Keep in sync with [data-theme="dark"] below. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
-    --surface:            #111827;
-    --surface-card:       #1f2937;
-    --surface-inset:      #374151;
-    --pressed:            #4b5563;
+    --surface:            #0b0b0d;
+    --surface-card:       #1a1a1d;
+    --surface-inset:      #2a2a2e;
+    --pressed:            #34343a;
 
-    --fg-base:            #f9fafb;
-    --fg-mid:             #d1d5db;
-    --fg-secondary:       #c0c6ce;
-    --fg-muted:           #a7aeb9;
-    --fg-on-action:       #111827;
-    --nav-bar:            rgba(31, 41, 55, 0.95);
-    --nav-active:         #ffffff;
-    --nav-inactive:       #a7aeb9;
+    --fg-base:            #f4f4f6;
+    --fg-mid:             #d6d6db;
+    --fg-secondary:       #ababb3;
+    --fg-muted:           #94949c;
+    --fg-on-action:       #17171a;
+    --nav-bar:            rgba(22, 22, 25, 0.86);
+    --nav-active:         #f4f4f6;
+    --nav-inactive:       #94949c;
 
-    --line-default:       #374151;
-    --line-subtle:        #1f2937;
-    --line-nav:           #374151;
+    --line-default:       #2e2e33;
+    --line-subtle:        #252529;
+    --line-nav:           #2e2e33;
 
-    --action:             #ffffff;
-    --focus-ring:         #ffffff;
+    --action:             #f4f4f6;
+    --focus-ring:         #f4f4f6;
 
-    --destructive-bg:     rgba(220, 38, 38, 0.12);
-    --destructive-fg:     #f87171;
+    --destructive-bg:     rgba(255, 99, 105, 0.14);
+    --destructive-fg:     #ff7a7f;
 
-    --positive:           #10b981;
-    --positive-fg:        #34d399;
-    --on-positive:        #022c22;
-    --negative:           #f87171;
-    --negative-fg:        #f87171;
-    --negative-tint:      rgba(239, 68, 68, 0.12);
-    --warning:            #fbbf24;
-    --warning-tint:       rgba(251, 191, 36, 0.15);
+    --positive:           #2fbf71;
+    --positive-fg:        #4ad488;
+    --on-positive:        #04210f;
+    --negative:           #ff6369;
+    --negative-fg:        #ff7a7f;
+    --negative-tint:      rgba(255, 99, 105, 0.14);
+    --warning:            #f2a93b;
+    --warning-tint:       rgba(242, 169, 59, 0.16);
 
-    --brand:              #34d399;
-    --delete-icon:        #8a929f;
+    --brand:              #2fbf71;
+    --delete-icon:        #8a8a92;
   }
 }
 
 [data-theme="dark"] {
-  --surface:              #111827;
-  --surface-card:         #1f2937;
-  --surface-inset:        #374151;
-  --pressed:              #4b5563;
+  --surface:            #0b0b0d;
+  --surface-card:       #1a1a1d;
+  --surface-inset:      #2a2a2e;
+  --pressed:            #34343a;
 
-  --fg-base:              #f9fafb;
-  --fg-mid:               #d1d5db;
-  --fg-secondary:         #c0c6ce;
-  --fg-muted:             #a7aeb9;
-  --fg-on-action:         #111827;
-  --nav-bar:              rgba(31, 41, 55, 0.95);
-  --nav-active:           #ffffff;
-  --nav-inactive:         #a7aeb9;
+  --fg-base:            #f4f4f6;
+  --fg-mid:             #d6d6db;
+  --fg-secondary:       #ababb3;
+  --fg-muted:           #94949c;
+  --fg-on-action:       #17171a;
+  --nav-bar:            rgba(22, 22, 25, 0.86);
+  --nav-active:         #f4f4f6;
+  --nav-inactive:       #94949c;
 
-  --line-default:         #374151;
-  --line-subtle:          #1f2937;
-  --line-nav:             #374151;
+  --line-default:       #2e2e33;
+  --line-subtle:        #252529;
+  --line-nav:           #2e2e33;
 
-  --action:               #ffffff;
-  --focus-ring:           #ffffff;
+  --action:             #f4f4f6;
+  --focus-ring:         #f4f4f6;
 
-  --destructive-bg:       rgba(220, 38, 38, 0.12);
-  --destructive-fg:       #f87171;
+  --destructive-bg:     rgba(255, 99, 105, 0.14);
+  --destructive-fg:     #ff7a7f;
 
-  --positive:             #10b981;
-  --positive-fg:          #34d399;
-  --on-positive:          #022c22;
-  --negative:             #f87171;
-  --negative-fg:          #f87171;
-  --negative-tint:        rgba(239, 68, 68, 0.12);
-  --warning:              #fbbf24;
-  --warning-tint:         rgba(251, 191, 36, 0.15);
+  --positive:           #2fbf71;
+  --positive-fg:        #4ad488;
+  --on-positive:        #04210f;
+  --negative:           #ff6369;
+  --negative-fg:        #ff7a7f;
+  --negative-tint:      rgba(255, 99, 105, 0.14);
+  --warning:            #f2a93b;
+  --warning-tint:       rgba(242, 169, 59, 0.16);
 
-  --brand:                #34d399;
-  --delete-icon:          #8a929f;
+  --brand:              #2fbf71;
+  --delete-icon:        #8a8a92;
 }
 
 [data-theme="warm"] {
@@ -170,7 +173,8 @@
    @theme inline emits utilities as var() references so they respond
    to data-theme changes at runtime. */
 @theme inline {
-  --font-sans: var(--font-geist-sans);
+  /* The iPhone's own typeface (SF Pro) - native feel, nothing to download. */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
 
   --color-surface:             var(--surface);
   --color-surface-card:        var(--surface-card);
@@ -209,10 +213,12 @@
   --color-delete-icon:         var(--delete-icon);
 }
 
-/* Shape and depth scale - use only these:
-   radius: rounded-xl (controls, inputs, chips), rounded-2xl (cards, sheets)
-   shadow: shadow-sm (cards), shadow-lg (sheets, toasts)
-   Minimum text size is text-xs (12px). */
+/* Shape and depth - use only these:
+   radius: rounded-xl (controls, inputs, chips), rounded-2xl (cards, grouped lists, sheets)
+   depth: cards are flat fills on the grouped background - no borders or shadows.
+          shadow-lg only for things floating above content (sheets, toasts).
+   lists: rows sit inside one ListGroup with hairline dividers, not one card per row.
+   type:  sentence-case section headers, never all-caps. Minimum text size 12px. */
 
 /* Motion: sheets enter with an iOS-style ease and exit faster than they enter. */
 @theme {
@@ -282,4 +288,34 @@ body {
 :focus-visible {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+/* iOS-style switch: <input type="checkbox" role="switch" className="toggle"> */
+.toggle {
+  appearance: none;
+  position: relative;
+  width: 51px;
+  height: 31px;
+  border-radius: 9999px;
+  background-color: var(--pressed);
+  cursor: pointer;
+  transition: background-color 200ms ease;
+}
+.toggle::before {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.2);
+  transition: transform 220ms cubic-bezier(0.32, 0.72, 0, 1);
+}
+.toggle:checked {
+  background-color: var(--positive);
+}
+.toggle:checked::before {
+  transform: translateX(20px);
 }

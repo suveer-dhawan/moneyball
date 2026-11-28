@@ -1,22 +1,28 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Loader2, Link2, X } from "lucide-react";
+import { Loader2, Link2, X, Tag, ChevronRight } from "lucide-react";
 import ScreenHeader from "./ScreenHeader";
 import DateChip from "./DateChip";
 import TransactionRow from "./TransactionRow";
 import EmptyState from "./EmptyState";
 import CategoryPicker from "./CategoryPicker";
+import ListGroup from "./ListGroup";
+import SectionHeader from "./SectionHeader";
+import Sheet from "./Sheet";
+import Keypad, { AmountDisplay, useAmountEntry } from "./Keypad";
 import { useToast } from "../hooks/useToast";
 import type { IncomeInput } from "../hooks/useAppData";
 import { toLocalDateStr } from "@/lib/dates";
 import { formatAUD } from "@/lib/format";
 import type { Category, Income, Transaction } from "@/lib/types";
 
-const FIELD = "w-full rounded-xl border border-line-default bg-surface px-4 py-3 text-[16px] text-fg-base focus:outline-none focus:ring-2 focus:ring-focus-ring";
-
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+
+const deposit = (inc: Income) => inc.amount + inc.refund_amount;
 
 export default function IncomeScreen({
   income,
@@ -31,7 +37,7 @@ export default function IncomeScreen({
   saveIncome: (input: IncomeInput, refundTxIds?: string[]) => Promise<boolean>;
   deleteIncome: (inc: Income) => void;
 }) {
-  const [amount, setAmount] = useState("");
+  const { amount, press, backspace, reset, value: received } = useAmountEntry();
   const [source, setSource] = useState("");
   const [linkedCategory, setLinkedCategory] = useState<string | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateStr(new Date()));
@@ -39,7 +45,20 @@ export default function IncomeScreen({
   const [refundIds, setRefundIds] = useState<Set<string> | null>(null);
   const [isPickerOpen, setIsPickerOpen] = useState(false);
   const [isAdding, setIsAdding] = useState(false);
+  // Kept after closing so the sheet's content survives its exit animation.
+  const [detail, setDetail] = useState<Income | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
   const showToast = useToast();
+
+  // Most-used recent sources, with the category each was last linked to.
+  const quickSources = useMemo(() => {
+    const seen = new Map<string, string | null>();
+    for (const inc of income) {
+      if (!seen.has(inc.source)) seen.set(inc.source, inc.category);
+      if (seen.size === 4) break;
+    }
+    return [...seen.entries()].map(([name, category]) => ({ name, category }));
+  }, [income]);
 
   const owed = useMemo(
     () => transactions.filter((t) => t.reimbursement === "owed").sort((a, b) => a.date.localeCompare(b.date)),
@@ -48,8 +67,7 @@ export default function IncomeScreen({
   const owedTotal = owed.reduce((s, t) => s + t.amount, 0);
 
   const refundTotal = refundIds ? owed.filter((t) => refundIds.has(t.id)).reduce((s, t) => s + t.amount, 0) : 0;
-  const deposit = parseFloat(amount) || 0;
-  const incomePart = Math.max(deposit - refundTotal, 0);
+  const incomePart = Math.max(received - refundTotal, 0);
 
   const toggleRefund = () => setRefundIds((ids) => (ids ? null : new Set(owed.map((t) => t.id))));
   const toggleRefundItem = (id: string) =>
@@ -60,12 +78,18 @@ export default function IncomeScreen({
       return next;
     });
 
+  const pickSource = (name: string, category: string | null) => {
+    setSource(name);
+    setLinkedCategory(category);
+  };
+
   const handleSaveIncome = async () => {
-    if (!deposit || !source.trim()) {
-      showToast("Enter amount and source.", "error");
+    if (isAdding) return;
+    if (!received || !source.trim()) {
+      showToast("Enter an amount and a source.", "error");
       return;
     }
-    if (refundTotal > deposit) {
+    if (refundTotal > received) {
       showToast(`The refund (${formatAUD(refundTotal)}) is more than the amount received.`, "error");
       return;
     }
@@ -86,109 +110,153 @@ export default function IncomeScreen({
     showToast(
       refundTotal > 0
         ? `Logged ${formatAUD(incomePart)} income + ${formatAUD(refundTotal)} work refund`
-        : `Logged ${formatAUD(deposit)} from ${source.trim()}`,
+        : `Logged ${formatAUD(received)} from ${source.trim()}`,
     );
-    setAmount(""); setSource(""); setLinkedCategory(null); setRefundIds(null);
+    reset(); setSource(""); setLinkedCategory(null); setRefundIds(null);
     setSelectedDate(toLocalDateStr(new Date()));
   };
 
+  const openDetail = (inc: Income) => {
+    setDetail(inc);
+    setDetailOpen(true);
+  };
+
+  const handleDelete = () => {
+    if (!detail) return;
+    setDetailOpen(false);
+    deleteIncome(detail);
+  };
+
+  const chip = "flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors";
+  const linkedRefunds = detail ? transactions.filter((t) => t.reimbursed_by === detail.id) : [];
+
   return (
     <main>
-      <ScreenHeader title="Income" />
-      <div className="pt-2 px-6">
-        <div className="bg-surface-card p-6 rounded-2xl shadow-sm border border-line-subtle mb-6">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-xl font-bold text-fg-base">Log income</h2>
-            <DateChip value={selectedDate} onChange={setSelectedDate} />
-          </div>
-          <div className="space-y-4">
-            <div className="relative">
-              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-fg-muted font-medium">$</span>
-              <input type="text" inputMode="decimal" aria-label="Amount received" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} className={`${FIELD} pl-8`} />
-            </div>
-            <input type="text" aria-label="Source" placeholder="Source (Salary, Cards)" value={source} onChange={(e) => setSource(e.target.value)} className={FIELD} />
+      <ScreenHeader title="Add income" />
 
+      <div className="px-4">
+        <div className="pb-5 pt-4">
+          <AmountDisplay amount={amount} tone="positive" />
+          <p className="mt-3 h-6 text-center text-[15px] text-fg-secondary">
+            {refundTotal > 0 && received > 0
+              ? <>{formatAUD(incomePart)} income {"·"} {formatAUD(refundTotal)} refund</>
+              : "Enter the amount that landed in your account"}
+          </p>
+        </div>
+
+        <div className="flex gap-2">
+          <DateChip value={selectedDate} onChange={setSelectedDate} />
+          <label className={`${chip} min-w-0 flex-1 bg-surface-card text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring`}>
+            <Tag size={16} aria-hidden="true" className="shrink-0" />
+            <input type="text" aria-label="Source" placeholder="Source" value={source} onChange={(e) => setSource(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted" />
+          </label>
+        </div>
+
+        <div className="flex min-h-[64px] items-center gap-2 overflow-x-auto py-3">
+          {quickSources.length === 0 ? (
+            <span className="text-sm text-fg-muted">Sources you use will appear here</span>
+          ) : quickSources.map((q) => (
+            <button
+              key={q.name}
+              type="button"
+              aria-pressed={source === q.name}
+              onClick={() => pickSource(q.name, q.category)}
+              className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-[15px] font-medium transition-colors ${
+                source === q.name ? "bg-action text-fg-on-action" : "bg-surface-card text-fg-base active:bg-pressed"
+              }`}
+            >
+              {q.name}
+            </button>
+          ))}
+        </div>
+
+        <Keypad onKey={press} onBackspace={backspace} />
+
+        <ListGroup className="mt-4">
+          <li>
             {linkedCategory ? (
-              <div className="flex items-center gap-2 rounded-xl bg-surface-inset py-1 pl-4 pr-1">
-                <Link2 size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
-                <span className="min-w-0 flex-1 truncate text-sm text-fg-base">
-                  Offsets <span className="font-semibold">{linkedCategory}</span> spending
+              <div className="flex min-h-12 items-center gap-3 pl-4 pr-1">
+                <Link2 size={18} aria-hidden="true" className="shrink-0 text-fg-muted" />
+                <span className="min-w-0 flex-1 truncate text-[15px] text-fg-base">
+                  Offsets <span className="font-medium">{linkedCategory}</span> spending
                 </span>
                 <button type="button" aria-label="Remove linked category" onClick={() => setLinkedCategory(null)} className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-fg-muted active:bg-pressed">
-                  <X size={16} />
+                  <X size={18} />
                 </button>
               </div>
             ) : (
-              <button type="button" onClick={() => setIsPickerOpen(true)} className="flex min-h-11 w-full items-center gap-2 rounded-xl px-1 text-left text-sm font-medium text-fg-secondary active:bg-pressed">
-                <Link2 size={16} aria-hidden="true" className="shrink-0" />
-                <span>Selling something? Link it to a category</span>
+              <button type="button" onClick={() => setIsPickerOpen(true)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left transition-colors active:bg-pressed">
+                <Link2 size={18} aria-hidden="true" className="shrink-0 text-fg-muted" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] text-fg-base">Link to a category</span>
+                  <span className="block text-xs text-fg-secondary">For sales, e.g. Cards, so Insights shows your net</span>
+                </span>
+                <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
               </button>
             )}
+          </li>
 
-            {owed.length > 0 && (
-              <div className="rounded-xl border border-line-default">
-                <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-3">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-fg-base">Includes work refund</span>
-                    <span className="block text-xs text-fg-secondary">
-                      {formatAUD(owedTotal)} owed {"\u00b7"} {owed.length} {owed.length === 1 ? "item" : "items"}
-                    </span>
+          {owed.length > 0 && (
+            <li>
+              <label className="flex min-h-14 cursor-pointer items-center gap-3 px-4 py-2.5">
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] text-fg-base">Includes work refund</span>
+                  <span className="block text-xs text-fg-secondary">
+                    {formatAUD(owedTotal)} owed {"·"} {owed.length} {owed.length === 1 ? "item" : "items"}
                   </span>
-                  <input type="checkbox" role="switch" checked={refundIds !== null} onChange={toggleRefund} className="h-6 w-6 shrink-0 accent-[var(--action)]" />
-                </label>
-                {refundIds && (
-                  <>
-                    <ul className="divide-y divide-line-subtle border-t border-line-subtle">
-                      {owed.map((t) => (
-                        <li key={t.id}>
-                          <label className="flex min-h-11 cursor-pointer items-center gap-3 px-4 py-2">
-                            <input type="checkbox" checked={refundIds.has(t.id)} onChange={() => toggleRefundItem(t.id)} className="h-5 w-5 shrink-0 accent-[var(--action)]" />
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm text-fg-base">{t.category}</span>
-                              <span className="block truncate text-xs text-fg-secondary">{shortDate(t.date)}{t.notes ? ` \u00b7 ${t.notes}` : ""}</span>
-                            </span>
-                            <span className="shrink-0 text-sm font-medium text-fg-base tabular-nums">{formatAUD(t.amount)}</span>
-                          </label>
-                        </li>
-                      ))}
-                    </ul>
-                    <dl className="space-y-1 border-t border-line-subtle px-4 py-3 text-sm">
-                      <div className="flex justify-between text-fg-secondary">
-                        <dt>Work refund</dt><dd className="tabular-nums">{formatAUD(refundTotal)}</dd>
-                      </div>
-                      <div className="flex justify-between font-semibold text-fg-base">
-                        <dt>Counts as income</dt><dd className="tabular-nums">{deposit ? formatAUD(incomePart) : "\u2014"}</dd>
-                      </div>
-                    </dl>
-                  </>
-                )}
-              </div>
-            )}
+                </span>
+                <input type="checkbox" role="switch" checked={refundIds !== null} onChange={toggleRefund} className="toggle shrink-0" />
+              </label>
+              {refundIds && (
+                <ul className="border-t border-line-subtle bg-surface-inset/40">
+                  {owed.map((t) => (
+                    <li key={t.id}>
+                      <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2">
+                        <input type="checkbox" checked={refundIds.has(t.id)} onChange={() => toggleRefundItem(t.id)} className="h-5 w-5 shrink-0 accent-[var(--action)]" />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[15px] text-fg-base">{t.category}</span>
+                          <span className="block truncate text-xs text-fg-secondary">{shortDate(t.date)}{t.notes ? ` · ${t.notes}` : ""}</span>
+                        </span>
+                        <span className="shrink-0 text-[15px] tabular-nums text-fg-base">{formatAUD(t.amount)}</span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          )}
+        </ListGroup>
 
-            <button type="button" onClick={handleSaveIncome} disabled={isAdding} aria-busy={isAdding} className="flex min-h-12 w-full items-center justify-center rounded-xl bg-positive py-3.5 font-bold text-on-positive shadow-sm transition-opacity active:opacity-80 disabled:opacity-60">
-              {isAdding ? <Loader2 size={20} className="animate-spin" /> : <span>Add Income</span>}
-            </button>
-          </div>
-        </div>
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-muted">Income history</h2>
-        <div className="space-y-3">
+        <button
+          type="button"
+          onClick={handleSaveIncome}
+          disabled={isAdding}
+          aria-busy={isAdding}
+          className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-xl bg-action text-[17px] font-semibold text-fg-on-action transition-opacity active:opacity-80 disabled:opacity-60"
+        >
+          {isAdding ? <Loader2 size={22} className="animate-spin" /> : "Save"}
+        </button>
+
+        <section className="pt-6">
+          <SectionHeader title="History" />
           {income.length === 0 ? (
             <EmptyState title="No income logged yet" hint="Log a paycheck above to see savings in Insights." />
-          ) : income.map((inc) => (
-            <TransactionRow
-              key={inc.id}
-              title={inc.source}
-              subtitle={`${new Date(inc.date).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}${
-                inc.refund_amount > 0 ? ` \u00b7 incl. ${formatAUD(inc.refund_amount)} work refund` : ""
-              }`}
-              badge={inc.category ? `Offsets ${inc.category}` : undefined}
-              amount={`+${formatAUD(inc.amount + inc.refund_amount)}`}
-              tone="positive"
-              onDelete={() => deleteIncome(inc)}
-              deleteLabel={`Delete ${inc.source} ${formatAUD(inc.amount + inc.refund_amount)}`}
-            />
-          ))}
-        </div>
+          ) : (
+            <ListGroup>
+              {income.map((inc) => (
+                <TransactionRow
+                  key={inc.id}
+                  title={inc.source}
+                  subtitle={`${shortDate(inc.date)}${inc.refund_amount > 0 ? ` · incl. ${formatAUD(inc.refund_amount)} refund` : ""}`}
+                  badge={inc.category ? inc.category : undefined}
+                  amount={`+${formatAUD(deposit(inc))}`}
+                  tone="positive"
+                  onPress={() => openDetail(inc)}
+                />
+              ))}
+            </ListGroup>
+          )}
+        </section>
       </div>
 
       <CategoryPicker
@@ -197,6 +265,45 @@ export default function IncomeScreen({
         onSelect={setLinkedCategory}
         onClose={() => setIsPickerOpen(false)}
       />
+
+      <Sheet
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={detail?.source ?? ""}
+        description={detail ? longDate(detail.date) : undefined}
+        trailing={detail && <span className="pt-0.5 text-[17px] font-semibold text-positive-fg tabular-nums">+{formatAUD(deposit(detail))}</span>}
+      >
+        {detail && (
+          <div className="overflow-y-auto overscroll-contain px-4 pb-6">
+            <ListGroup>
+              <li className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+                <span className="text-fg-secondary">Counts as income</span>
+                <span className="tabular-nums text-fg-base">{formatAUD(detail.amount)}</span>
+              </li>
+              {detail.refund_amount > 0 && (
+                <li className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+                  <span className="text-fg-secondary">Work refund</span>
+                  <span className="tabular-nums text-fg-base">{formatAUD(detail.refund_amount)}</span>
+                </li>
+              )}
+              {detail.category && (
+                <li className="flex min-h-12 items-center justify-between px-4 text-[15px]">
+                  <span className="text-fg-secondary">Offsets</span>
+                  <span className="text-fg-base">{detail.category}</span>
+                </li>
+              )}
+            </ListGroup>
+            {linkedRefunds.length > 0 && (
+              <p className="px-1 pt-2 text-xs text-fg-muted">
+                Deleting this puts {linkedRefunds.length} work {linkedRefunds.length === 1 ? "expense" : "expenses"} back to owed.
+              </p>
+            )}
+            <button type="button" onClick={handleDelete} className="mt-4 min-h-[52px] w-full rounded-xl bg-surface-card text-[17px] font-medium text-destructive-fg transition-colors active:bg-pressed">
+              Delete income
+            </button>
+          </div>
+        )}
+      </Sheet>
     </main>
   );
 }

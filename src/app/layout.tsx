@@ -1,11 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Geist } from "next/font/google";
 import "./globals.css";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
   title: "Moneyball",
@@ -23,7 +17,7 @@ export const metadata: Metadata = {
 // A single theme-color tag (no media variants) that the boot script and
 // useTheme overwrite with the active theme's --surface.
 export const viewport: Viewport = {
-  themeColor: "#f9fafb",
+  themeColor: "#f2f2f4",
   viewportFit: "cover",
   width: "device-width",
   initialScale: 1,
@@ -38,9 +32,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
+    // The boot script sets data-theme before hydration.
     <html
+      suppressHydrationWarning
       lang="en-AU"
-      className={`${geistSans.variable} h-full antialiased`}
+      className="h-full antialiased"
     >
       <body className="min-h-full flex flex-col">
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />

@@ -13,8 +13,8 @@ export default function DateChip({
 }) {
   const label = relativeDayLabel(value);
   return (
-    <label className="relative flex items-center gap-1.5 rounded-full bg-surface-inset px-4 py-2 text-sm font-medium text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring">
-      <Calendar size={16} />
+    <label className="relative flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface-card px-3.5 text-sm font-medium text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring">
+      <Calendar size={16} aria-hidden="true" />
       <span>{label}</span>
       <input
         type="date"

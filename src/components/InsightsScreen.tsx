@@ -19,6 +19,7 @@ import ScreenHeader from "./ScreenHeader";
 import Sheet from "./Sheet";
 import IconButton from "./IconButton";
 import EmptyState from "./EmptyState";
+import ListGroup from "./ListGroup";
 import { computeMonthData, computeHistoricalData, computeResale, isPersonal, type ChartItem } from "../lib/insights";
 import { INSIGHT_COLORS } from "../lib/constants";
 import { formatAUD, formatAUDCompact } from "@/lib/format";
@@ -43,19 +44,22 @@ function AmountLink({ value, hidden = false }: { value: number; hidden?: boolean
   // `hidden` renders an invisible copy that reserves space under the overlaid amount button.
   return (
     <span aria-hidden={hidden || undefined} className={`flex shrink-0 items-center gap-1 ${hidden ? "invisible" : ""}`}>
-      <span className="text-sm font-semibold text-fg-base tabular-nums">{formatAUD(value)}</span>
+      <span className="text-[15px] font-medium text-fg-base tabular-nums">{formatAUD(value)}</span>
       <ChevronRight size={14} className="text-fg-muted" />
     </span>
   );
 }
 
-function CategoryRowBody({ item, expanded, trailing }: { item: ChartItem; expanded?: boolean; trailing: React.ReactNode }) {
-  const barWidth = item.value === 0 ? '0%' : item.budgetPercent !== null ? `${Math.min(item.budgetPercent, 100)}%` : '100%';
+function CategoryRowBody({ item, expanded, trailing, maxValue }: { item: ChartItem; expanded?: boolean; trailing: React.ReactNode; maxValue: number }) {
+  // Budgeted rows fill toward their limit; the rest are scaled against the biggest category.
+  const barWidth = item.budgetPercent !== null
+    ? `${Math.min(item.budgetPercent, 100)}%`
+    : `${maxValue > 0 ? (item.value / maxValue) * 100 : 0}%`;
   return (
     <>
       <span className="flex w-full items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm font-medium text-fg-mid">{item.name}</span>
+          <span className="truncate text-[15px] text-fg-base">{item.name}</span>
           <BudgetBadge item={item} />
           {expanded !== undefined && (
             <ChevronDown size={16} className={`shrink-0 text-fg-muted transition-transform ${expanded ? 'rotate-180' : ''}`} />
@@ -66,7 +70,7 @@ function CategoryRowBody({ item, expanded, trailing }: { item: ChartItem; expand
       <span className="mt-1.5 block h-1.5 w-full overflow-hidden rounded-full bg-surface-inset">
         <span
           className="block h-1.5 rounded-full transition-[width] duration-500"
-          style={{ width: barWidth, backgroundColor: INSIGHT_COLORS[item.budgetStatus] }}
+          style={{ width: barWidth, backgroundColor: INSIGHT_COLORS[item.budgetStatus], opacity: item.budgetStatus === 'none' ? 0.45 : 1 }}
         />
       </span>
       <span className="mt-1 text-xs text-fg-muted">
@@ -144,6 +148,8 @@ export default function InsightsScreen({
   const yDomainMax = (Math.max(paceData.budgetTotal, paceData.incomeTotal, lastActual?.cumulative ?? 0) * 1.1) || 100;
   const perDay = (total: number) => formatAUD(Math.round(total / paceData.daysInMonth));
 
+  const maxCategoryValue = chartData.reduce((m, i) => Math.max(m, i.value), 0);
+
   const drillItem = chartData.find(item => item.name === drillCategory);
   const drillTotal = drillItem?.value ?? 0;
   const drillBudgetLimit = drillItem?.budgetLimit ?? null;
@@ -169,18 +175,18 @@ export default function InsightsScreen({
       <div className="space-y-4 px-4 pb-6 pt-2">
 
         <div className="grid grid-cols-2 gap-3">
-          <div className="flex flex-col rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
-            <span className="mb-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">Spent</span>
+          <div className="flex flex-col rounded-2xl bg-surface-card p-4">
+            <span className="mb-1 text-[13px] font-medium text-fg-secondary">Spent</span>
             <span className="text-2xl font-semibold tracking-tight text-fg-base tabular-nums">{formatAUD(totalSpent)}</span>
             <span className="mt-1 text-xs text-fg-secondary">
               {totalIncome > 0 ? `of ${formatAUD(totalIncome)} income` : "No income logged"}
             </span>
             {workSpent > 0 && (
-              <span className="text-xs text-fg-muted">+ {formatAUD(workSpent)} work, not counted</span>
+              <span className="text-xs text-fg-muted">excl. {formatAUD(workSpent)} work</span>
             )}
           </div>
-          <div className="flex flex-col rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
-            <span className="mb-1 text-xs font-semibold uppercase tracking-wider text-fg-muted">Saved</span>
+          <div className="flex flex-col rounded-2xl bg-surface-card p-4">
+            <span className="mb-1 text-[13px] font-medium text-fg-secondary">Saved</span>
             <span className={`text-2xl font-semibold tracking-tight tabular-nums ${netSavings < 0 ? 'text-negative-fg' : 'text-positive-fg'}`}>
               {formatAUD(netSavings)}
             </span>
@@ -194,7 +200,7 @@ export default function InsightsScreen({
           <button
             type="button"
             onClick={() => setOwedOpen(true)}
-            className="flex w-full items-center gap-3 rounded-2xl border border-line-subtle bg-surface-card p-4 text-left shadow-sm transition-colors active:bg-pressed"
+            className="flex w-full items-center gap-3 rounded-2xl bg-surface-card p-4 text-left transition-colors active:bg-pressed"
           >
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-inset text-fg-secondary">
               <BriefcaseBusiness size={20} aria-hidden="true" />
@@ -202,7 +208,7 @@ export default function InsightsScreen({
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-fg-base">Owed to you by work</span>
               <span className="block text-xs text-fg-secondary">
-                {owed.length} {owed.length === 1 ? 'item' : 'items'} {"\u00b7"} clears when you log the salary it comes with
+                {owed.length} {owed.length === 1 ? 'item' : 'items'} {"\u00b7"} not in your spending
               </span>
             </span>
             <span className="shrink-0 text-base font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>
@@ -210,9 +216,9 @@ export default function InsightsScreen({
           </button>
         )}
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
+        <section className="rounded-2xl bg-surface-card p-4">
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-fg-base">Monthly pace</h2>
+            <h2 className="text-[15px] font-semibold text-fg-base">Monthly pace</h2>
             {paceData.currentDay > 0 && paceData.onTrack !== null && (
               <span className={`text-xs font-semibold ${paceData.onTrack ? 'text-positive-fg' : 'text-negative-fg'}`}>
                 {paceData.onTrack ? 'On track' : 'Over pace'}
@@ -317,8 +323,8 @@ export default function InsightsScreen({
           )}
         </section>
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
-          <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-muted">Spending by category</h2>
+        <section className="rounded-2xl bg-surface-card p-4">
+          <h2 className="mb-3 text-[15px] font-semibold text-fg-base">By category</h2>
           {chartData.length > 0 ? (
             <ul className="space-y-3">
               {chartData.map(item => {
@@ -338,7 +344,7 @@ export default function InsightsScreen({
                           onClick={() => setExpandedGroups(p => ({ ...p, [item.name]: !p[item.name] }))}
                           className={`${ROW_CLASS} w-[calc(100%+1rem)]`}
                         >
-                          <CategoryRowBody item={item} expanded={isExpanded} trailing={<AmountLink value={item.value} hidden />} />
+                          <CategoryRowBody item={item} maxValue={maxCategoryValue} expanded={isExpanded} trailing={<AmountLink value={item.value} hidden />} />
                         </button>
                         <button
                           type="button"
@@ -355,7 +361,7 @@ export default function InsightsScreen({
                         onClick={() => openDrill(item.name)}
                         className={`${ROW_CLASS} w-[calc(100%+1rem)]`}
                       >
-                        <CategoryRowBody item={item} trailing={<AmountLink value={item.value} />} />
+                        <CategoryRowBody item={item} maxValue={maxCategoryValue} trailing={<AmountLink value={item.value} />} />
                       </button>
                     )}
                     {hasSubs && isExpanded && (
@@ -378,14 +384,14 @@ export default function InsightsScreen({
         </section>
 
         {resale.length > 0 && (
-          <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-fg-base">Buy &amp; sell</h2>
+          <section className="rounded-2xl bg-surface-card p-4">
+            <h2 className="text-[15px] font-semibold text-fg-base">Buy &amp; sell</h2>
             <p className="mb-3 text-xs text-fg-muted">All time, from income linked to a category</p>
             <ul className="divide-y divide-line-subtle">
               {resale.map(r => (
                 <li key={r.category} className="py-2.5 first:pt-0 last:pb-0">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="truncate text-sm font-medium text-fg-mid">{r.category}</span>
+                    <span className="truncate text-[15px] text-fg-base">{r.category}</span>
                     <span className={`shrink-0 text-sm font-semibold tabular-nums ${r.net <= 0 ? 'text-positive-fg' : 'text-fg-base'}`}>
                       {r.net <= 0 ? `+${formatAUD(-r.net)} profit` : `${formatAUD(r.net)} net cost`}
                     </span>
@@ -399,8 +405,8 @@ export default function InsightsScreen({
           </section>
         )}
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card p-4 shadow-sm">
-          <h2 className="mb-4 text-sm font-semibold text-fg-base">6-month trend</h2>
+        <section className="rounded-2xl bg-surface-card p-4">
+          <h2 className="mb-4 text-[15px] font-semibold text-fg-base">Last 6 months</h2>
           <div className="h-56 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={historicalData} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
@@ -442,24 +448,24 @@ export default function InsightsScreen({
         onClose={() => setDrillOpen(false)}
         title={drillCategory ?? ""}
         description={drillBudgetLimit !== null ? `${formatAUD(drillTotal)} of ${formatAUD(drillBudgetLimit)} budget` : undefined}
-        trailing={<span className="pt-0.5 text-base font-semibold text-fg-base tabular-nums">{formatAUD(drillTotal)}</span>}
+        trailing={<span className="pt-0.5 text-[17px] font-semibold text-fg-base tabular-nums">{formatAUD(drillTotal)}</span>}
       >
-        <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-line-subtle px-4 py-3">
-          {drillTransactions.length > 0 ? drillTransactions.map(tx => {
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+          {drillTransactions.length > 0 ? <ListGroup>{drillTransactions.map(tx => {
             const dateLabel = new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
             const subLabel = isGroupCategory && tx.category !== drillCategory ? getCategorySubLabel(tx.category) : null;
             return (
-              <div key={tx.id} className="flex items-center gap-3 rounded-xl border border-line-subtle bg-surface-card p-3">
-                <span className="w-12 shrink-0 text-xs text-fg-muted">{dateLabel}</span>
+              <li key={tx.id} className="flex min-h-12 items-center gap-3 px-4 py-2.5">
+                <span className="w-12 shrink-0 text-[13px] text-fg-muted tabular-nums">{dateLabel}</span>
                 <div className="min-w-0 flex-1">
-                  {subLabel && <p className="truncate text-xs font-medium text-fg-mid">{subLabel}</p>}
-                  {tx.notes && <p className="truncate text-xs text-fg-secondary">{tx.notes}</p>}
-                  {!subLabel && !tx.notes && <p className="text-xs text-fg-muted">No note</p>}
+                  {subLabel && <p className="truncate text-[15px] text-fg-base">{subLabel}</p>}
+                  {tx.notes && <p className={`truncate ${subLabel ? 'text-[13px] text-fg-secondary' : 'text-[15px] text-fg-base'}`}>{tx.notes}</p>}
+                  {!subLabel && !tx.notes && <p className="text-[15px] text-fg-muted">No note</p>}
                 </div>
-                <span className="shrink-0 text-sm font-semibold text-fg-base tabular-nums">{formatAUD(tx.amount)}</span>
-              </div>
+                <span className="shrink-0 text-[15px] font-medium text-fg-base tabular-nums">{formatAUD(tx.amount)}</span>
+              </li>
             );
-          }) : (
+          })}</ListGroup> : (
             <EmptyState title={`No ${drillCategory} transactions this month`} />
           )}
         </div>
@@ -469,22 +475,24 @@ export default function InsightsScreen({
         open={owedOpen}
         onClose={() => setOwedOpen(false)}
         title="Owed to you by work"
-        description="Not counted in your spending. Tick these off when you log the salary the refund comes with."
-        trailing={<span className="pt-0.5 text-base font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>}
+        description="Not counted in your spending. They clear when you log the salary the refund arrives with."
+        trailing={<span className="pt-0.5 text-[17px] font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>}
       >
-        <div className="flex-1 space-y-2 overflow-y-auto overscroll-contain border-t border-line-subtle px-4 py-3">
-          {owed.map(tx => (
-            <div key={tx.id} className="flex items-center gap-3 rounded-xl border border-line-subtle bg-surface-card p-3">
-              <span className="w-12 shrink-0 text-xs text-fg-muted">
-                {new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-fg-mid">{tx.category}</p>
-                {tx.notes && <p className="truncate text-xs text-fg-secondary">{tx.notes}</p>}
-              </div>
-              <span className="shrink-0 text-sm font-semibold text-fg-base tabular-nums">{formatAUD(tx.amount)}</span>
-            </div>
-          ))}
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+          <ListGroup>
+            {owed.map(tx => (
+              <li key={tx.id} className="flex min-h-12 items-center gap-3 px-4 py-2.5">
+                <span className="w-12 shrink-0 text-[13px] text-fg-muted tabular-nums">
+                  {new Date(tx.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[15px] text-fg-base">{tx.category}</p>
+                  {tx.notes && <p className="truncate text-[13px] text-fg-secondary">{tx.notes}</p>}
+                </div>
+                <span className="shrink-0 text-[15px] font-medium text-fg-base tabular-nums">{formatAUD(tx.amount)}</span>
+              </li>
+            ))}
+          </ListGroup>
         </div>
       </Sheet>
     </main>

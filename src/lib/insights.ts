@@ -116,14 +116,16 @@ export function computeMonthData(
           budgetLimit = subBudgets.reduce((sum, b) => sum + b.limit_amount, 0);
         }
       }
-      const budgetPercent = budgetLimit !== null ? (value / budgetLimit) * 100 : null;
+      // For things you resell, the budget applies to net spend (purchases minus sales).
+      const sold = soldByGroup[key] ?? 0;
+      const budgetPercent = budgetLimit !== null ? (Math.max(value - sold, 0) / budgetLimit) * 100 : null;
       let budgetStatus: ChartItem['budgetStatus'] = 'none';
       if (budgetPercent !== null) {
         if (budgetPercent > 100) budgetStatus = 'over';
         else if (budgetPercent >= 80) budgetStatus = 'warning';
         else budgetStatus = 'healthy';
       }
-      return { name: key, value, sold: soldByGroup[key] ?? 0, subs: grouped[key].subs, budgetLimit, budgetPercent, budgetStatus };
+      return { name: key, value, sold, subs: grouped[key].subs, budgetLimit, budgetPercent, budgetStatus };
     })
     .sort((a, b) => b.value - a.value || b.sold - a.sold);
 

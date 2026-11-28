@@ -74,8 +74,8 @@ export default function SettingsScreen({
       <ScreenHeader title="Settings" />
       <div className="space-y-4 px-4 pb-6 pt-2">
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card p-5 shadow-sm">
-          <h2 id="theme-heading" className="mb-3 font-semibold text-fg-base">Appearance</h2>
+        <section className="rounded-2xl bg-surface-card p-5">
+          <h2 id="theme-heading" className="mb-3 text-[15px] font-semibold text-fg-base">Appearance</h2>
           <div role="radiogroup" aria-labelledby="theme-heading" className="flex gap-1 rounded-xl bg-surface-inset p-1">
             {THEME_OPTIONS.map(({ value, label, Icon }) => {
               const selected = themePreference === value;
@@ -87,7 +87,7 @@ export default function SettingsScreen({
                   aria-checked={selected}
                   onClick={() => setThemePreference(value)}
                   className={`flex min-h-12 flex-1 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold transition-colors ${
-                    selected ? "bg-surface-card text-fg-base shadow-sm" : "text-fg-muted"
+                    selected ? "bg-surface-card text-fg-base" : "text-fg-muted"
                   }`}
                 >
                   <Icon size={16} />
@@ -98,10 +98,10 @@ export default function SettingsScreen({
           </div>
         </section>
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card shadow-sm">
+        <section className="rounded-2xl bg-surface-card">
           <div className="border-b border-line-subtle p-5">
             <div className="mb-1 flex items-baseline justify-between gap-3">
-              <h2 className="font-semibold text-fg-base">Categories</h2>
+              <h2 className="text-[15px] font-semibold text-fg-base">Categories</h2>
               <span className="text-xs font-semibold text-fg-muted tabular-nums">
                 {pinnedNames.length}/{MAX_PINS} pinned
               </span>
@@ -138,7 +138,7 @@ export default function SettingsScreen({
               const currentBudget = budgets.find(b => b.category === cat.name)?.limit_amount?.toString() ?? "";
               return (
                 <li key={cat.id} className="flex items-center gap-1 py-2 pl-5 pr-2">
-                  <span className="min-w-0 flex-1 break-words pr-1 text-sm font-medium leading-tight text-fg-mid">{cat.name}</span>
+                  <span className="min-w-0 flex-1 break-words pr-1 text-[15px] leading-tight text-fg-base">{cat.name}</span>
                   <IconButton
                     label={`Pin ${cat.name}`}
                     aria-pressed={pinned}
@@ -162,7 +162,7 @@ export default function SettingsScreen({
           </ul>
         </section>
 
-        <section className="rounded-2xl border border-line-subtle bg-surface-card p-5 shadow-sm">
+        <section className="rounded-2xl bg-surface-card p-5">
           <p className="mb-4 text-sm text-fg-secondary">
             Signed in as <span className="font-semibold text-fg-base">{user.email}</span>
           </p>

@@ -6,6 +6,7 @@ import { hasCategoryGroup, getCategoryGroup, getCategorySubLabel } from "@/lib/c
 import type { Category } from "@/lib/types";
 import Sheet from "./Sheet";
 import EmptyState from "./EmptyState";
+import ListGroup from "./ListGroup";
 
 interface CategoryPickerProps {
   open: boolean;
@@ -56,13 +57,13 @@ export default function CategoryPicker({ open, categories, onSelect, onClose }: 
 
   return (
     <Sheet open={open} onClose={onClose} title="All categories" className="h-[70dvh]">
-      <div className="shrink-0 px-5 pb-3">
-        <label className="flex items-center gap-2 rounded-xl bg-surface-inset px-3 py-2 focus-within:ring-2 focus-within:ring-focus-ring">
-          <Search size={16} className="shrink-0 text-fg-muted" />
+      <div className="shrink-0 px-4 pb-3">
+        <label className="flex min-h-10 items-center gap-2 rounded-xl bg-surface-card px-3 focus-within:ring-2 focus-within:ring-focus-ring">
+          <Search size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
           <input
             type="search"
             aria-label="Search categories"
-            placeholder="Search categories"
+            placeholder="Search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="flex-1 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted"
@@ -70,22 +71,23 @@ export default function CategoryPicker({ open, categories, onSelect, onClose }: 
         </label>
       </div>
 
-      <div className="overflow-y-auto overscroll-contain px-5 pb-8">
+      <div className="overflow-y-auto overscroll-contain px-4 pb-8">
         {grouped.map(({ header, items }) => items.length > 0 && (
           <section key={header} className="mb-5">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-muted">{header}</h3>
-            <div className="space-y-1">
+            <h3 className="mb-2 px-1 text-[13px] font-medium text-fg-secondary">{header}</h3>
+            <ListGroup>
               {items.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleSelect(cat.name)}
-                  className="w-full rounded-xl border border-line-subtle bg-surface-card px-4 py-3 text-left text-sm font-medium text-fg-base transition-colors active:bg-pressed"
-                >
-                  {!isFlat && header !== "Other" ? getCategorySubLabel(cat.name) : cat.name}
-                </button>
+                <li key={cat.id}>
+                  <button
+                    type="button"
+                    onClick={() => handleSelect(cat.name)}
+                    className="flex min-h-12 w-full items-center px-4 text-left text-base text-fg-base transition-colors active:bg-pressed"
+                  >
+                    {!isFlat && header !== "Other" ? getCategorySubLabel(cat.name) : cat.name}
+                  </button>
+                </li>
               ))}
-            </div>
+            </ListGroup>
           </section>
         ))}
         {grouped.every((g) => g.items.length === 0) && (

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { Delete, PenLine, Loader2, LayoutGrid, BriefcaseBusiness } from "lucide-react";
+import { PenLine, Loader2, LayoutGrid, BriefcaseBusiness } from "lucide-react";
 import ScreenHeader from "./ScreenHeader";
 import CategoryPicker from "./CategoryPicker";
 import DateChip from "./DateChip";
@@ -9,6 +9,9 @@ import TransactionRow from "./TransactionRow";
 import EmptyState from "./EmptyState";
 import Sheet from "./Sheet";
 import IconButton from "./IconButton";
+import ListGroup from "./ListGroup";
+import SectionHeader from "./SectionHeader";
+import Keypad, { AmountDisplay, useAmountEntry } from "./Keypad";
 import { useToast } from "../hooks/useToast";
 import type { TransactionInput } from "../hooks/useAppData";
 import { getCategorySubLabel } from "@/lib/categoryGroups";
@@ -17,10 +20,11 @@ import { formatAUD } from "@/lib/format";
 import { isPersonal } from "@/lib/insights";
 import type { Category, Transaction } from "@/lib/types";
 
-const KEY = "flex h-16 items-center justify-center rounded-xl bg-surface-card text-3xl font-normal text-fg-base shadow-sm transition-colors active:bg-pressed";
-
 const shortDate = (iso: string) =>
   new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+
+const workBadge = (tx: Transaction) =>
+  tx.reimbursement === "owed" ? "Work - owed" : tx.reimbursement === "received" ? "Work - refunded" : undefined;
 
 export default function EntryScreen({
   categories,
@@ -37,7 +41,7 @@ export default function EntryScreen({
   deleteTransaction: (tx: Transaction) => void;
   pinnedNames: string[];
 }) {
-  const [amount, setAmount] = useState("0");
+  const { amount, setAmount, press, backspace, reset, value } = useAmountEntry();
   const [category, setCategory] = useState("");
   const [selectedDate, setSelectedDate] = useState(() => toLocalDateStr(new Date()));
   const [note, setNote] = useState("");
@@ -69,7 +73,7 @@ export default function EntryScreen({
 
   const resetForm = () => {
     setEditingTransaction(null);
-    setAmount("0");
+    reset();
     setCategory("");
     setNote("");
     setIsWork(false);
@@ -86,24 +90,9 @@ export default function EntryScreen({
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handlePress = (val: string) => {
-    if (amount === "0" && val !== ".") setAmount(val);
-    else if (val === "." && amount.includes(".")) return;
-    else {
-      const parts = amount.split(".");
-      if (parts.length === 2 && parts[1].length >= 2 && val !== ".") return;
-      setAmount((prev) => prev + val);
-    }
-  };
-
-  const handleBackspace = () => {
-    setAmount((prev) => (prev.length === 1 ? "0" : prev.slice(0, -1)));
-  };
-
   const handleSave = async () => {
     if (saving) return;
-    const numAmount = parseFloat(amount);
-    if (!numAmount || !category) {
+    if (!value || !category) {
       showToast("Enter an amount and select a category.", "error");
       return;
     }
@@ -111,17 +100,19 @@ export default function EntryScreen({
     // Editing a refunded expense keeps it refunded; anything newly marked is owed.
     const reimbursement = !isWork ? null : editingTransaction?.reimbursement === "received" ? "received" : "owed";
     const ok = await saveTransaction(
-      { amount: numAmount, category, notes: note, date: new Date(selectedDate + "T12:00:00").toISOString(), reimbursement },
+      { amount: value, category, notes: note, date: new Date(selectedDate + "T12:00:00").toISOString(), reimbursement },
       editingTransaction?.id,
     );
     setSaving(false);
     if (!ok) return;
-    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(numAmount)} \u00b7 ${category}${isWork ? " \u00b7 Work" : ""}`);
+    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(value)} · ${category}${isWork ? " · Work" : ""}`);
     resetForm();
   };
 
-  const handleDelete = (tx: Transaction) => {
-    if (editingTransaction?.id === tx.id) resetForm();
+  const handleDeleteEditing = () => {
+    if (!editingTransaction) return;
+    const tx = editingTransaction;
+    resetForm();
     deleteTransaction(tx);
   };
 
@@ -129,129 +120,115 @@ export default function EntryScreen({
     <TransactionRow
       key={tx.id}
       title={tx.category}
-      subtitle={`${shortDate(tx.date)}${tx.notes ? ` \u2022 ${tx.notes}` : ""}`}
+      subtitle={`${shortDate(tx.date)}${tx.notes ? ` · ${tx.notes}` : ""}`}
       amount={formatAUD(tx.amount)}
-      badge={tx.reimbursement === "owed" ? "Work \u00b7 owed" : tx.reimbursement === "received" ? "Work \u00b7 refunded" : undefined}
+      badge={workBadge(tx)}
       onPress={onPress}
-      onDelete={() => handleDelete(tx)}
-      deleteLabel={`Delete ${tx.category} ${formatAUD(tx.amount)}`}
     />
   );
+
+  const chip = "flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors";
 
   return (
     <main>
       <ScreenHeader title={editingTransaction ? "Edit expense" : "Add expense"} />
 
-      <div className="mx-4 mt-2 flex flex-col items-center justify-center rounded-2xl bg-surface-card px-6 py-6 shadow-sm">
-        <p className="mb-4 text-6xl font-light tracking-tighter text-fg-base tabular-nums">${amount}</p>
-        <div className="mb-4 flex w-full justify-center gap-2">
+      <div className="px-4">
+        <div className="pb-5 pt-4">
+          <AmountDisplay amount={amount} />
+          <p className="mt-3 h-6 text-center text-[15px] text-fg-secondary">
+            {category ? <span className="font-medium text-fg-base">{getCategorySubLabel(category)}</span> : "Choose a category"}
+          </p>
+        </div>
+
+        <div className="flex gap-2">
           <DateChip value={selectedDate} onChange={setSelectedDate} />
-          <label className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full bg-surface-inset px-4 py-2 text-sm font-medium text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring">
-            <PenLine size={16} className="shrink-0" />
-            <input type="text" aria-label="Note" placeholder="Add note" value={note} onChange={(e) => setNote(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted" />
+          <label className={`${chip} min-w-0 flex-1 bg-surface-card text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring`}>
+            <PenLine size={16} aria-hidden="true" className="shrink-0" />
+            <input type="text" aria-label="Note" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted" />
           </label>
           <button
             type="button"
             aria-pressed={isWork}
             aria-label="Work expense, to be refunded"
             onClick={() => setIsWork((v) => !v)}
-            className={`flex shrink-0 items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium transition-colors ${
-              isWork ? "bg-action text-fg-on-action" : "bg-surface-inset text-fg-secondary active:bg-pressed"
-            }`}
+            className={`${chip} shrink-0 ${isWork ? "bg-action text-fg-on-action" : "bg-surface-card text-fg-secondary active:bg-pressed"}`}
           >
             <BriefcaseBusiness size={16} aria-hidden="true" />
             <span>Work</span>
           </button>
         </div>
-        <p className="h-6 text-sm font-medium text-fg-muted">
-          {category
-            ? <span className="rounded-lg bg-surface-inset px-3 py-1 text-fg-base">{getCategorySubLabel(category)}</span>
-            : "Select a category"}
-        </p>
-      </div>
 
-      {/* Pinned category row */}
-      <div className="flex items-center gap-2 py-3 px-4 min-h-[60px]">
-        {loading ? (
-          <Loader2 className="animate-spin text-fg-muted mx-auto" />
-        ) : pinnedCategories.length === 0 ? (
-          <>
-            <span className="text-xs text-fg-muted flex-1 leading-tight">Pin categories in Settings for quick access</span>
-            <button
-              type="button"
-              onClick={() => setIsPickerOpen(true)}
-              className="flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl border border-line-default bg-surface-card px-3 text-sm font-semibold text-fg-secondary transition-colors active:bg-pressed"
-            >
-              <LayoutGrid size={16} />
-              <span>All</span>
-            </button>
-          </>
-        ) : (
-          <>
-            {pinnedCategories.map((cat) => (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategory(cat.name)}
-                aria-pressed={category === cat.name}
-                className={`min-h-11 whitespace-nowrap rounded-xl px-3 text-sm font-semibold transition-colors ${
-                  category === cat.name
-                    ? "bg-action text-fg-on-action"
-                    : "border border-line-default bg-surface-card text-fg-secondary active:bg-pressed"
-                }`}
-              >
-                {getCategorySubLabel(cat.name)}
-              </button>
-            ))}
-            <IconButton
-              label="All categories"
-              onClick={() => setIsPickerOpen(true)}
-              className="ml-auto bg-surface-inset text-fg-secondary"
-            >
-              <LayoutGrid size={16} />
-            </IconButton>
-          </>
-        )}
-      </div>
+        {/* Pinned category row */}
+        <div className="flex min-h-[64px] items-center gap-2 py-3">
+          {loading ? (
+            <Loader2 className="mx-auto animate-spin text-fg-muted" />
+          ) : (
+            <>
+              {pinnedCategories.length === 0 && (
+                <span className="flex-1 text-sm leading-tight text-fg-muted">Pin categories in Settings for one-tap access</span>
+              )}
+              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
+                {pinnedCategories.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => setCategory(cat.name)}
+                    aria-pressed={category === cat.name}
+                    className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-[15px] font-medium transition-colors ${
+                      category === cat.name
+                        ? "bg-action text-fg-on-action"
+                        : "bg-surface-card text-fg-base active:bg-pressed"
+                    }`}
+                  >
+                    {getCategorySubLabel(cat.name)}
+                  </button>
+                ))}
+              </div>
+              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="bg-surface-card text-fg-secondary">
+                <LayoutGrid size={18} />
+              </IconButton>
+            </>
+          )}
+        </div>
 
-      <div className="grid grid-cols-3 gap-2 px-6 pb-4">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((num) => (
-          <button key={num} type="button" onClick={() => handlePress(num.toString())} className={KEY}>{num}</button>
-        ))}
-        <button type="button" aria-label="Decimal point" onClick={() => handlePress(".")} className={KEY}>.</button>
-        <button type="button" onClick={() => handlePress("0")} className={KEY}>0</button>
-        <button type="button" aria-label="Backspace" onClick={handleBackspace} className="flex h-16 items-center justify-center rounded-xl bg-surface-inset text-fg-secondary transition-colors active:bg-pressed"><Delete size={24} /></button>
-      </div>
+        <Keypad onKey={press} onBackspace={backspace} />
 
-      <div className="px-6 pb-6">
-        <div className="flex gap-3">
+        <div className="flex gap-2 pb-2 pt-4">
           {editingTransaction && (
-            <button type="button" onClick={resetForm} className="flex-1 rounded-xl border border-line-default bg-surface-inset py-4 text-lg font-bold text-fg-secondary transition-colors active:bg-pressed">Cancel</button>
+            <button type="button" onClick={resetForm} className="min-h-[52px] flex-1 rounded-xl bg-surface-card text-[17px] font-semibold text-fg-base transition-colors active:bg-pressed">
+              Cancel
+            </button>
           )}
           <button
             type="button"
             onClick={handleSave}
             disabled={saving}
-            className="flex flex-[2] items-center justify-center rounded-xl bg-action py-4 text-lg font-bold text-fg-on-action shadow-sm transition-opacity active:opacity-80 disabled:opacity-70"
+            className="flex min-h-[52px] flex-[2] items-center justify-center rounded-xl bg-action text-[17px] font-semibold text-fg-on-action transition-opacity active:opacity-80 disabled:opacity-60"
           >
-            {saving ? <Loader2 size={24} className="animate-spin" /> : editingTransaction ? "Update Entry" : "Save Entry"}
+            {saving ? <Loader2 size={22} className="animate-spin" /> : editingTransaction ? "Update" : "Save"}
           </button>
         </div>
-      </div>
+        {editingTransaction && (
+          <button type="button" onClick={handleDeleteEditing} className="min-h-11 w-full rounded-xl text-[15px] font-medium text-destructive-fg transition-colors active:bg-pressed">
+            Delete expense
+          </button>
+        )}
 
-      <section className="px-6">
-        <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-fg-muted">Recent activity</h2>
-        <div className="space-y-3">
+        <section className="pt-6">
+          <SectionHeader
+            title="Recent"
+            trailing={recentTx.length > 0 && (
+              <button type="button" onClick={() => setIsMonthOpen(true)} className="-my-2 min-h-11 px-1 text-[15px] font-medium text-fg-secondary">
+                This month
+              </button>
+            )}
+          />
           {recentTx.length === 0
             ? <EmptyState title="No expenses yet" hint="Enter an amount, pick a category and tap Save." />
-            : recentTx.map((tx) => renderRow(tx, () => startEditing(tx)))}
-          {recentTx.length > 0 && (
-            <button type="button" onClick={() => setIsMonthOpen(true)} className="w-full min-h-11 text-center text-sm font-semibold text-fg-secondary">
-              View all this month
-            </button>
-          )}
-        </div>
-      </section>
+            : <ListGroup>{recentTx.map((tx) => renderRow(tx, () => startEditing(tx)))}</ListGroup>}
+        </section>
+      </div>
 
       <CategoryPicker
         open={isPickerOpen}
@@ -264,13 +241,14 @@ export default function EntryScreen({
         open={isMonthOpen}
         onClose={() => setIsMonthOpen(false)}
         title="This month"
-        trailing={<span className="pt-0.5 text-base font-semibold text-fg-base tabular-nums">{formatAUD(monthTotal)}</span>}
+        description={allMonthTx.some((tx) => !isPersonal(tx)) ? "Total excludes work expenses" : undefined}
+        trailing={<span className="pt-0.5 text-[17px] font-semibold text-fg-base tabular-nums">{formatAUD(monthTotal)}</span>}
         className="h-[85dvh]"
       >
-        <div className="flex-1 space-y-3 overflow-y-auto overscroll-contain px-4 pb-6">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
           {allMonthTx.length === 0
             ? <EmptyState title="Nothing logged this month" />
-            : allMonthTx.map((tx) => renderRow(tx, () => { setIsMonthOpen(false); startEditing(tx); }))}
+            : <ListGroup>{allMonthTx.map((tx) => renderRow(tx, () => { setIsMonthOpen(false); startEditing(tx); }))}</ListGroup>}
         </div>
       </Sheet>
     </main>
