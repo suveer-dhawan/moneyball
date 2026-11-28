@@ -100,17 +100,12 @@ export default function SettingsScreen({
 
         <section className="rounded-2xl bg-surface-card">
           <div className="border-b border-line-subtle p-5">
-            <div className="mb-1 flex items-baseline justify-between gap-3">
+            <div className="mb-4 flex items-baseline justify-between gap-3">
               <h2 className="text-[15px] font-semibold text-fg-base">Categories</h2>
-              <span className="text-xs font-semibold text-fg-muted tabular-nums">
+              <span className="text-xs font-medium text-fg-muted tabular-nums">
                 {pinnedNames.length}/{MAX_PINS} pinned
               </span>
             </div>
-            <p className="mb-4 text-xs text-fg-secondary">
-              {atLimit
-                ? `You've pinned ${MAX_PINS}. Unpin one to pin another.`
-                : `Pin up to ${MAX_PINS} for quick access on the Entry screen. Budgets are monthly and optional.`}
-            </p>
             <form onSubmit={handleAddCategory} className="flex gap-2">
               <input
                 type="text"
@@ -180,7 +175,7 @@ export default function SettingsScreen({
       <ConfirmDialog
         open={deleteTarget !== null}
         title={deleteTarget ? `Delete "${deleteTarget.name}"?` : ""}
-        message="Past transactions in this category are kept - they just won't show up as a category to pick anymore."
+        message="Past expenses keep this category."
         onConfirm={confirmDeleteCategory}
         onCancel={() => setDeleteTarget(null)}
       />

@@ -10,6 +10,8 @@ import type { Transaction, Category, Budget, Income, Reimbursement } from "@/lib
 const supabase = createClient();
 
 type Dated = { id: string; date: string; created_at: string };
+const byName = (a: Category, b: Category) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+
 const byDateDesc = (a: Dated, b: Dated) =>
   b.date.localeCompare(a.date) || b.created_at.localeCompare(a.created_at);
 
@@ -118,7 +120,7 @@ export function useAppData(userId: string) {
       }
     }
 
-    setCategories(cats);
+    setCategories([...cats].sort(byName));
     setBudgets(budRes.data);
     setIncome(incRes.data);
     setTransactions(txRes.data);
@@ -282,7 +284,7 @@ export function useAppData(userId: string) {
       showToast(error?.code === '23505' ? `"${name}" already exists.` : error?.message ?? "Couldn't add category.", "error");
       return false;
     }
-    setCategories((rows) => [...rows, data as Category]);
+    setCategories((rows) => [...rows, data as Category].sort(byName));
     return true;
   };
 

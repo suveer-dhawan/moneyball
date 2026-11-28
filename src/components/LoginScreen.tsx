@@ -49,7 +49,7 @@ export default function LoginScreen() {
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col justify-center px-6 pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
       <Target size={32} className="mb-4 text-brand" />
       <h1 className="text-3xl font-bold tracking-tight text-fg-base">Moneyball</h1>
-      <p className="mb-8 mt-1 text-sm text-fg-secondary">Sign in to see your budget.</p>
+      <div className="mb-8" />
 
       <form noValidate onSubmit={(e) => { e.preventDefault(); void handleAuth("login"); }} className="space-y-4">
         <div>

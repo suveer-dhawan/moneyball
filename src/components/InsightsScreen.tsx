@@ -191,7 +191,7 @@ export default function InsightsScreen({
               {formatAUD(netSavings)}
             </span>
             <span className="mt-1 text-xs text-fg-secondary">
-              {savingsRate !== null ? `${savingsRate.toFixed(0)}% of income` : "Log income to see savings"}
+              {savingsRate !== null ? `${savingsRate.toFixed(0)}% of income` : "No income logged"}
             </span>
           </div>
         </div>
@@ -208,7 +208,7 @@ export default function InsightsScreen({
             <span className="min-w-0 flex-1">
               <span className="block text-sm font-semibold text-fg-base">Owed to you by work</span>
               <span className="block text-xs text-fg-secondary">
-                {owed.length} {owed.length === 1 ? 'item' : 'items'} {"\u00b7"} not in your spending
+                {owed.length} {owed.length === 1 ? 'item' : 'items'}
               </span>
             </span>
             <span className="shrink-0 text-base font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>
@@ -379,14 +379,14 @@ export default function InsightsScreen({
               })}
             </ul>
           ) : (
-            <EmptyState title="No spending this month" hint="Expenses you log will be grouped here by category." />
+            <EmptyState title="No spending this month" />
           )}
         </section>
 
         {resale.length > 0 && (
           <section className="rounded-2xl bg-surface-card p-4">
             <h2 className="text-[15px] font-semibold text-fg-base">Buy &amp; sell</h2>
-            <p className="mb-3 text-xs text-fg-muted">All time, from income linked to a category</p>
+            <p className="mb-3 text-xs text-fg-muted">All time</p>
             <ul className="divide-y divide-line-subtle">
               {resale.map(r => (
                 <li key={r.category} className="py-2.5 first:pt-0 last:pb-0">
@@ -475,7 +475,6 @@ export default function InsightsScreen({
         open={owedOpen}
         onClose={() => setOwedOpen(false)}
         title="Owed to you by work"
-        description="Not counted in your spending. They clear when you log the salary the refund arrives with."
         trailing={<span className="pt-0.5 text-[17px] font-semibold text-fg-base tabular-nums">{formatAUD(owedTotal)}</span>}
       >
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-6">

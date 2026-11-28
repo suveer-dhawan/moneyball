@@ -19,7 +19,13 @@ function applyTheme(theme: ResolvedTheme) {
   root.dataset.theme = theme;
   const surface = getComputedStyle(root).getPropertyValue("--surface").trim();
   if (!surface) return;
-  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.setAttribute("content", surface));
+  // iOS Safari ignores content changes on an existing theme-color tag, so
+  // swap in a fresh element to make the status bar follow the theme.
+  document.querySelectorAll('meta[name="theme-color"]').forEach((m) => m.remove());
+  const meta = document.createElement("meta");
+  meta.name = "theme-color";
+  meta.content = surface;
+  document.head.appendChild(meta);
 }
 
 export function useTheme() {

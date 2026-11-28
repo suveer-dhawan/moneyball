@@ -91,7 +91,7 @@ export default function CategoryPicker({ open, categories, onSelect, onClose }: 
           </section>
         ))}
         {grouped.every((g) => g.items.length === 0) && (
-          <EmptyState title="No matching categories" hint="Add new categories in Settings." />
+          <EmptyState title="No matches" />
         )}
       </div>
     </Sheet>

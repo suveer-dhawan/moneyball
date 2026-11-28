@@ -137,10 +137,8 @@ export default function IncomeScreen({
       <div className="px-4">
         <div className="pb-5 pt-4">
           <AmountDisplay amount={amount} tone="positive" />
-          <p className="mt-3 h-6 text-center text-[15px] text-fg-secondary">
-            {refundTotal > 0 && received > 0
-              ? <>{formatAUD(incomePart)} income {"·"} {formatAUD(refundTotal)} refund</>
-              : "Enter the amount that landed in your account"}
+          <p className="mt-3 h-6 text-center text-[15px] text-fg-secondary tabular-nums">
+            {refundTotal > 0 && received > 0 && <>{formatAUD(incomePart)} income {"\u00b7"} {formatAUD(refundTotal)} refund</>}
           </p>
         </div>
 
@@ -153,9 +151,7 @@ export default function IncomeScreen({
         </div>
 
         <div className="flex min-h-[64px] items-center gap-2 overflow-x-auto py-3">
-          {quickSources.length === 0 ? (
-            <span className="text-sm text-fg-muted">Sources you use will appear here</span>
-          ) : quickSources.map((q) => (
+          {quickSources.map((q) => (
             <button
               key={q.name}
               type="button"
@@ -187,10 +183,8 @@ export default function IncomeScreen({
             ) : (
               <button type="button" onClick={() => setIsPickerOpen(true)} className="flex min-h-12 w-full items-center gap-3 px-4 text-left transition-colors active:bg-pressed">
                 <Link2 size={18} aria-hidden="true" className="shrink-0 text-fg-muted" />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] text-fg-base">Link to a category</span>
-                  <span className="block text-xs text-fg-secondary">For sales, e.g. Cards, so Insights shows your net</span>
-                </span>
+                <span className="min-w-0 flex-1 text-[15px] text-fg-base">Linked category</span>
+                <span className="text-[15px] text-fg-muted">None</span>
                 <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-fg-muted" />
               </button>
             )}
@@ -202,7 +196,7 @@ export default function IncomeScreen({
                 <span className="min-w-0 flex-1">
                   <span className="block text-[15px] text-fg-base">Includes work refund</span>
                   <span className="block text-xs text-fg-secondary">
-                    {formatAUD(owedTotal)} owed {"·"} {owed.length} {owed.length === 1 ? "item" : "items"}
+                    {formatAUD(owedTotal)} owed {"\u00b7"} {owed.length} {owed.length === 1 ? "item" : "items"}
                   </span>
                 </span>
                 <input type="checkbox" role="switch" checked={refundIds !== null} onChange={toggleRefund} className="toggle shrink-0" />
@@ -215,7 +209,7 @@ export default function IncomeScreen({
                         <input type="checkbox" checked={refundIds.has(t.id)} onChange={() => toggleRefundItem(t.id)} className="h-5 w-5 shrink-0 accent-[var(--action)]" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-[15px] text-fg-base">{t.category}</span>
-                          <span className="block truncate text-xs text-fg-secondary">{shortDate(t.date)}{t.notes ? ` · ${t.notes}` : ""}</span>
+                          <span className="block truncate text-xs text-fg-secondary">{shortDate(t.date)}{t.notes ? ` \u00b7 ${t.notes}` : ""}</span>
                         </span>
                         <span className="shrink-0 text-[15px] tabular-nums text-fg-base">{formatAUD(t.amount)}</span>
                       </label>
@@ -240,14 +234,14 @@ export default function IncomeScreen({
         <section className="pt-6">
           <SectionHeader title="History" />
           {income.length === 0 ? (
-            <EmptyState title="No income logged yet" hint="Log a paycheck above to see savings in Insights." />
+            <EmptyState title="No income yet" />
           ) : (
             <ListGroup>
               {income.map((inc) => (
                 <TransactionRow
                   key={inc.id}
                   title={inc.source}
-                  subtitle={`${shortDate(inc.date)}${inc.refund_amount > 0 ? ` · incl. ${formatAUD(inc.refund_amount)} refund` : ""}`}
+                  subtitle={`${shortDate(inc.date)}${inc.refund_amount > 0 ? ` \u00b7 incl. ${formatAUD(inc.refund_amount)} refund` : ""}`}
                   badge={inc.category ? inc.category : undefined}
                   amount={`+${formatAUD(deposit(inc))}`}
                   tone="positive"
@@ -295,7 +289,7 @@ export default function IncomeScreen({
             </ListGroup>
             {linkedRefunds.length > 0 && (
               <p className="px-1 pt-2 text-xs text-fg-muted">
-                Deleting this puts {linkedRefunds.length} work {linkedRefunds.length === 1 ? "expense" : "expenses"} back to owed.
+                {linkedRefunds.length} work {linkedRefunds.length === 1 ? "expense goes" : "expenses go"} back to owed if you delete this.
               </p>
             )}
             <button type="button" onClick={handleDelete} className="mt-4 min-h-[52px] w-full rounded-xl bg-surface-card text-[17px] font-medium text-destructive-fg transition-colors active:bg-pressed">

@@ -105,7 +105,7 @@ export default function EntryScreen({
     );
     setSaving(false);
     if (!ok) return;
-    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(value)} · ${category}${isWork ? " · Work" : ""}`);
+    showToast(`${editingTransaction ? "Updated" : "Saved"} ${formatAUD(value)} \u00b7 ${category}${isWork ? " \u00b7 Work" : ""}`);
     resetForm();
   };
 
@@ -120,7 +120,7 @@ export default function EntryScreen({
     <TransactionRow
       key={tx.id}
       title={tx.category}
-      subtitle={`${shortDate(tx.date)}${tx.notes ? ` · ${tx.notes}` : ""}`}
+      subtitle={`${shortDate(tx.date)}${tx.notes ? ` \u00b7 ${tx.notes}` : ""}`}
       amount={formatAUD(tx.amount)}
       badge={workBadge(tx)}
       onPress={onPress}
@@ -136,8 +136,8 @@ export default function EntryScreen({
       <div className="px-4">
         <div className="pb-5 pt-4">
           <AmountDisplay amount={amount} />
-          <p className="mt-3 h-6 text-center text-[15px] text-fg-secondary">
-            {category ? <span className="font-medium text-fg-base">{getCategorySubLabel(category)}</span> : "Choose a category"}
+          <p className="mt-3 h-6 text-center text-[15px] font-medium text-fg-base">
+            {category && getCategorySubLabel(category)}
           </p>
         </div>
 
@@ -160,15 +160,12 @@ export default function EntryScreen({
         </div>
 
         {/* Pinned category row */}
-        <div className="flex min-h-[64px] items-center gap-2 py-3">
+        {/* Wraps to a second line rather than clipping long names. */}
+        <div className="flex min-h-[68px] flex-wrap items-center gap-2 py-3">
           {loading ? (
             <Loader2 className="mx-auto animate-spin text-fg-muted" />
           ) : (
             <>
-              {pinnedCategories.length === 0 && (
-                <span className="flex-1 text-sm leading-tight text-fg-muted">Pin categories in Settings for one-tap access</span>
-              )}
-              <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
                 {pinnedCategories.map((cat) => (
                   <button
                     key={cat.id}
@@ -184,8 +181,7 @@ export default function EntryScreen({
                     {getCategorySubLabel(cat.name)}
                   </button>
                 ))}
-              </div>
-              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="bg-surface-card text-fg-secondary">
+              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="ml-auto bg-surface-card text-fg-secondary">
                 <LayoutGrid size={18} />
               </IconButton>
             </>
@@ -225,7 +221,7 @@ export default function EntryScreen({
             )}
           />
           {recentTx.length === 0
-            ? <EmptyState title="No expenses yet" hint="Enter an amount, pick a category and tap Save." />
+            ? <EmptyState title="No expenses yet" />
             : <ListGroup>{recentTx.map((tx) => renderRow(tx, () => startEditing(tx)))}</ListGroup>}
         </section>
       </div>
@@ -241,7 +237,6 @@ export default function EntryScreen({
         open={isMonthOpen}
         onClose={() => setIsMonthOpen(false)}
         title="This month"
-        description={allMonthTx.some((tx) => !isPersonal(tx)) ? "Total excludes work expenses" : undefined}
         trailing={<span className="pt-0.5 text-[17px] font-semibold text-fg-base tabular-nums">{formatAUD(monthTotal)}</span>}
         className="h-[85dvh]"
       >
