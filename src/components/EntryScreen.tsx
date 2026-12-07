@@ -1,14 +1,13 @@
 "use client";
 
-import { useState, useMemo } from "react";
-import { PenLine, Loader2, LayoutGrid, BriefcaseBusiness } from "lucide-react";
+import { Fragment, useState, useMemo } from "react";
+import { PenLine, Loader2, Ellipsis, BriefcaseBusiness } from "lucide-react";
 import ScreenHeader from "./ScreenHeader";
 import CategoryPicker from "./CategoryPicker";
 import DateChip from "./DateChip";
 import TransactionRow from "./TransactionRow";
 import EmptyState from "./EmptyState";
 import Sheet from "./Sheet";
-import IconButton from "./IconButton";
 import ListGroup from "./ListGroup";
 import SectionHeader from "./SectionHeader";
 import Keypad, { AmountDisplay, useAmountEntry } from "./Keypad";
@@ -57,6 +56,12 @@ export default function EntryScreen({
     () => pinnedNames.map((name) => categories.find((c) => c.name === name)).filter(Boolean) as Category[],
     [pinnedNames, categories]
   );
+  // A chosen category that isn't pinned takes over the trailing "more" segment.
+  const otherSelected = category !== "" && !pinnedCategories.some((c) => c.name === category);
+  const segments: ({ kind: "pinned"; name: string } | { kind: "more" })[] = [
+    ...pinnedCategories.map((c) => ({ kind: "pinned" as const, name: c.name })),
+    { kind: "more" as const },
+  ];
 
   // Most recently logged first, so a backdated entry still shows up right after saving.
   const recentTx = useMemo(
@@ -127,8 +132,6 @@ export default function EntryScreen({
     />
   );
 
-  const chip = "flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-medium transition-colors";
-
   return (
     <main>
       <ScreenHeader title={editingTransaction ? "Edit expense" : "Add expense"} />
@@ -136,57 +139,73 @@ export default function EntryScreen({
       <div className="px-4">
         <div className="pb-5 pt-4">
           <AmountDisplay amount={amount} />
-          <p className="mt-3 h-6 text-center text-[15px] font-medium text-fg-base">
-            {category && getCategorySubLabel(category)}
-          </p>
         </div>
 
-        <div className="flex gap-2">
-          <DateChip value={selectedDate} onChange={setSelectedDate} />
-          <label className={`${chip} min-w-0 flex-1 bg-surface-card text-fg-secondary focus-within:ring-2 focus-within:ring-focus-ring`}>
+        {/* Optional details: quiet, so the category bar stays the primary choice. */}
+        <div className="flex items-center justify-center gap-1 text-[15px] font-medium text-fg-secondary">
+          <DateChip value={selectedDate} onChange={setSelectedDate} quiet />
+          <span aria-hidden="true" className="text-fg-muted">&middot;</span>
+          <label className="flex min-h-11 min-w-0 items-center gap-1.5 rounded-full px-2.5 focus-within:ring-2 focus-within:ring-focus-ring">
             <PenLine size={16} aria-hidden="true" className="shrink-0" />
-            <input type="text" aria-label="Note" placeholder="Note" value={note} onChange={(e) => setNote(e.target.value)} className="w-full min-w-0 bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-muted" />
+            <input
+              type="text"
+              aria-label="Note"
+              placeholder="Add note"
+              value={note}
+              size={Math.min(Math.max(note.length, 8), 14)}
+              onChange={(e) => setNote(e.target.value)}
+              className="min-w-0 truncate bg-transparent text-[16px] text-fg-base outline-none placeholder:text-fg-secondary"
+            />
           </label>
+          <span aria-hidden="true" className="text-fg-muted">&middot;</span>
           <button
             type="button"
             aria-pressed={isWork}
             aria-label="Work expense, to be refunded"
             onClick={() => setIsWork((v) => !v)}
-            className={`${chip} shrink-0 ${isWork ? "bg-action text-fg-on-action" : "bg-surface-card text-fg-secondary active:bg-pressed"}`}
+            className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-2.5 transition-colors ${isWork ? "bg-action text-fg-on-action" : "active:bg-pressed"}`}
           >
             <BriefcaseBusiness size={16} aria-hidden="true" />
             <span>Work</span>
           </button>
         </div>
 
-        {/* Pinned category row */}
-        {/* Wraps to a second line rather than clipping long names. */}
-        <div className="flex min-h-[68px] items-start gap-2 py-3">
+        {/* Category segmented control: one fixed-height bar, never wraps. */}
+        <div className="py-4">
           {loading ? (
-            <Loader2 className="mx-auto mt-2.5 animate-spin text-fg-muted" />
+            <div className="flex h-12 items-center justify-center rounded-xl bg-surface-card">
+              <Loader2 className="animate-spin text-fg-muted" />
+            </div>
           ) : (
-            <>
-              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-                {pinnedCategories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setCategory(cat.name)}
-                    aria-pressed={category === cat.name}
-                    className={`min-h-11 shrink-0 whitespace-nowrap rounded-xl px-3.5 text-[15px] font-medium transition-colors ${
-                      category === cat.name
-                        ? "bg-action text-fg-on-action"
-                        : "bg-surface-card text-fg-base active:bg-pressed"
-                    }`}
-                  >
-                    {getCategorySubLabel(cat.name)}
-                  </button>
-                ))}
-              </div>
-              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="shrink-0 bg-surface-card text-fg-secondary">
-                <LayoutGrid size={18} />
-              </IconButton>
-            </>
+            <div role="group" aria-label="Category" className="flex h-12 items-stretch rounded-xl bg-surface-card p-1">
+              {segments.map((seg, i) => {
+                const selected = seg.kind === "pinned" ? category === seg.name : otherSelected;
+                const prev = segments[i - 1];
+                const prevSelected = prev && (prev.kind === "pinned" ? category === prev.name : otherSelected);
+                return (
+                  <Fragment key={seg.kind === "pinned" ? seg.name : "more"}>
+                    {i > 0 && (
+                      <span aria-hidden="true" className={`my-2 w-px shrink-0 bg-line-subtle ${selected || prevSelected ? "invisible" : ""}`} />
+                    )}
+                    <button
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={seg.kind === "more" ? (otherSelected ? `${getCategorySubLabel(category)}, all categories` : "All categories") : undefined}
+                      onClick={() => (seg.kind === "pinned" ? setCategory(seg.name) : setIsPickerOpen(true))}
+                      className={`flex min-w-0 items-center justify-center rounded-lg px-2 text-[14px] font-medium transition-colors ${
+                        seg.kind === "more" && !otherSelected ? "w-11 shrink-0" : "flex-[1_1_auto]"
+                      } ${selected ? "bg-action text-fg-on-action" : "text-fg-base active:bg-pressed"}`}
+                    >
+                      {seg.kind === "more" && !otherSelected ? (
+                        <Ellipsis size={18} aria-hidden="true" className="text-fg-secondary" />
+                      ) : (
+                        <span className="truncate">{getCategorySubLabel(seg.kind === "pinned" ? seg.name : category)}</span>
+                      )}
+                    </button>
+                  </Fragment>
+                );
+              })}
+            </div>
           )}
         </div>
 
