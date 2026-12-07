@@ -161,11 +161,12 @@ export default function EntryScreen({
 
         {/* Pinned category row */}
         {/* Wraps to a second line rather than clipping long names. */}
-        <div className="flex min-h-[68px] flex-wrap items-center gap-2 py-3">
+        <div className="flex min-h-[68px] items-start gap-2 py-3">
           {loading ? (
-            <Loader2 className="mx-auto animate-spin text-fg-muted" />
+            <Loader2 className="mx-auto mt-2.5 animate-spin text-fg-muted" />
           ) : (
             <>
+              <div className="flex min-w-0 flex-1 flex-wrap gap-2">
                 {pinnedCategories.map((cat) => (
                   <button
                     key={cat.id}
@@ -181,7 +182,8 @@ export default function EntryScreen({
                     {getCategorySubLabel(cat.name)}
                   </button>
                 ))}
-              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="ml-auto bg-surface-card text-fg-secondary">
+              </div>
+              <IconButton label="All categories" onClick={() => setIsPickerOpen(true)} className="shrink-0 bg-surface-card text-fg-secondary">
                 <LayoutGrid size={18} />
               </IconButton>
             </>
